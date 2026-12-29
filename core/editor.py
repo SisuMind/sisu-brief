@@ -65,12 +65,27 @@ characters. No copied headlines, URLs, advice, invented facts or numbers.
         headers={
             "Authorization": "Bearer " + os.environ["MODELS_TOKEN"],
             "Content-Type": "application/json",
+            "Accept": "application/json",
+            "X-GitHub-Api-Version": "2022-11-28",
         },
     )
     with urlopen(req, timeout=55) as response:
-        return json.loads(json.load(response)["choices"][0]["message"]["content"])[
-            "groups"
-        ]
+        raw = response.read()
+        print(
+            "Inference HTTP",
+            response.status,
+            response.headers.get_content_type(),
+            len(raw),
+        )
+        choice = json.loads(raw)["choices"][0]
+        answer = choice["message"]["content"]
+        print("Inference finish", choice.get("finish_reason"), len(answer))
+        return parse_answer(answer)
+
+
+def parse_answer(answer):
+    cleaned = re.sub(r"^\s*```(?:json)?|```\s*$", "", answer, flags=re.I).strip()
+    return json.loads(cleaned)["groups"]
 
 
 def validate(groups, items, languages):

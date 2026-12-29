@@ -18,10 +18,10 @@ jobs:
     outputs:
       channels: ${{ steps.list.outputs.channels }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
@@ -51,10 +51,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
@@ -63,10 +63,43 @@ jobs:
           MODELS_TOKEN: ${{ vars.DISABLE_AI != 'true' && github.token || '' }}
           BRIEF_MODEL: ${{ vars.BRIEF_MODEL }}
         run: python brief.py --scheduled --public --channel "$CHANNEL"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: sisu-brief-${{ matrix.channel }}-${{ github.run_attempt }}
           path: output/public/*/*.json
           retention-days: 30
           if-no-files-found: error
+  website:
+    if: always() && needs.collect.result != 'skipped' && !cancelled()
+    needs: collect
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: sisu-brief-*
+          merge-multiple: true
+          path: output/public
+      - run: python build.py
+      - uses: actions/upload-artifact@v6
+        with:
+          name: website-${{ github.run_attempt }}
+          path: output/site/
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event.repository.has_pages && needs.collect.result == 'success' && (inputs.channel == 'all' || !inputs.channel)
+        with:
+          path: output/site
+  deploy:
+    needs: [website, collect]
+    if: github.event.repository.has_pages && (inputs.channel == 'all' || !inputs.channel) && github.ref == 'refs/heads/main'
+    permissions:
+      pages: write
+      id-token: write
+    environment: github-pages
+    concurrency: pages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/deploy-pages@v4

@@ -28,3 +28,8 @@ class Editor(unittest.TestCase):
         self.assertEqual(
             edit(items, dict(limit=6, languages=["en"]), "")["status"], "unavailable"
         )
+
+    def test_json_fence(self):
+        from core.editor import parse_answer
+
+        self.assertEqual(parse_answer('```json\n{"groups":[]}\n```'), [])

@@ -36,3 +36,7 @@ python brief.py --channel finland
 ## 许可
 
 原创代码使用 [MIT](LICENSE)。第三方新闻、数据及商标的权利归各自权利人，使用时请核对来源条款。
+
+## Web
+
+运行 python brief.py --public --scheduled 后运行 python build.py。可直接打开 output/site/index.html。每次构建也会生成 website 构件。仓库 Settings → Pages → Source 选择 GitHub Actions 后，完整成功的 main 构建可自动部署。

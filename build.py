@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+from core.archive import archive
 from core.indicators import indicators
 from core.learning import lessons
 from core.subscriptions import rss
@@ -22,6 +23,7 @@ def build(src=ROOT / "output/public", dest=ROOT / "output/site"):
     if not reports:
         raise RuntimeError("No public channels")
     payload = dict(reports=reports, wordLicense=lessons(reports))
+    payload["archive"] = archive(reports, dest)
     if any(r["channel"] == "economy" for r in reports):
         payload["metrics"] = indicators()
     web = ROOT / "web"

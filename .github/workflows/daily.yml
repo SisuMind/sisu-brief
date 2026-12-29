@@ -103,6 +103,11 @@ jobs:
             LICENSE
           sparse-checkout-cone-mode: false
           persist-credentials: false
+      - name: Restore previously published editions
+        run: |
+          mkdir -p output/site
+          code=$(curl --retry 3 --max-time 40 -sSL -o /tmp/history -w "%{http_code}" "https://sisumind.github.io/sisu-brief/archive.json?run=$GITHUB_RUN_ID")
+          if [ "$code" = 200 ]; then cp /tmp/history output/site/archive.json; elif [ "$code" != 404 ]; then exit 1; fi
       - run: python build.py
       - uses: actions/upload-artifact@v6
         with:

@@ -186,3 +186,37 @@ footer details {
 .study .row {
   margin-top: 10px;
 }
+.library {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.library input[type="search"] {
+  flex: 1;
+  min-width: 210px;
+  cursor: text;
+}
+.star {
+  float: right;
+  border: 0;
+  font-size: 23px;
+  padding: 2px 10px;
+}
+.star[aria-pressed="true"] {
+  background: #fff3cc;
+  color: #745600;
+}
+@media (max-width: 640px) {
+  .library input[type="search"] {
+    flex-basis: 100%;
+  }
+  .library > * {
+    padding: 8px;
+    font-size: 14px;
+  }
+  #day {
+    min-width: 0;
+    flex: 1;
+  }
+}

@@ -53,25 +53,129 @@ function stamp(d) {
     timeZone: "Asia/Shanghai",
   });
 }
+const dates = Object.keys(data.archive).sort().reverse();
+let day = dates[0],
+  savedOnly = false,
+  query = "";
+let bookmarks = {};
+try {
+  bookmarks = JSON.parse(localStorage.getItem("sisu-stars")) || {};
+} catch {}
+const keyOf = (s) => s.references[0].url + "#" + s.published_utc;
+function library() {
+  const date = $("day");
+  date.min = dates.at(-1);
+  date.max = dates[0];
+  date.value = day;
+  date.setAttribute("aria-label", t("选择期号", "Issue date", "Päivä"));
+  $("query").placeholder = t(
+    "搜索全部期刊和频道",
+    "Search all editions",
+    "Hae kaikista numeroista",
+  );
+  $("query").setAttribute("aria-label", $("query").placeholder);
+  $("saved").textContent =
+    "★ " +
+    t("收藏", "Saved", "Tallennetut") +
+    " " +
+    Object.keys(bookmarks).length;
+  $("saved").setAttribute("aria-pressed", String(savedOnly));
+  $("latest").textContent = t("回到最新", "Latest", "Uusin");
+}
+function resetFilters() {
+  savedOnly = false;
+  query = "";
+  $("query").value = "";
+}
+$("latest").onclick = () => {
+  day = dates[0];
+  minimum = 0;
+  resetFilters();
+  render();
+};
+$("day").onchange = (e) => {
+  if (e.target.value) {
+    day = e.target.value;
+    resetFilters();
+    render();
+  }
+};
+$("query").oninput = (e) => {
+  query = e.target.value.trim().toLowerCase();
+  render();
+};
+$("saved").onclick = () => {
+  savedOnly = !savedOnly;
+  render();
+};
+function findStories() {
+  let all = [];
+  for (const d of query ? dates : [day]) {
+    for (const [channel, entries] of Object.entries(data.archive[d] || {})) {
+      if (!query && channel !== current) continue;
+      for (const s of entries) all.push({ ...s, channel, day: d });
+    }
+  }
+  if (savedOnly)
+    all = Object.values(bookmarks).sort((a, b) => b.day.localeCompare(a.day));
+  return all.filter((s) =>
+    query.split(/\s+/).every((q) =>
+      JSON.stringify([s.text, s.references, s.words, channelLabel(s.channel)])
+        .toLowerCase()
+        .includes(q),
+    ),
+  );
+}
+function star(article, s) {
+  const key = keyOf(s);
+  const btn = el(article, "button", bookmarks[key] ? "★" : "☆", "star");
+  btn.setAttribute(
+    "aria-label",
+    bookmarks[key]
+      ? t("取消收藏", "Unsave", "Poista")
+      : t("收藏", "Save", "Tallenna"),
+  );
+  btn.setAttribute("aria-pressed", String(!!bookmarks[key]));
+  btn.onclick = () => {
+    const next = { ...bookmarks };
+    if (next[key]) delete next[key];
+    else next[key] = s;
+    try {
+      localStorage.setItem("sisu-stars", JSON.stringify(next));
+      bookmarks = next;
+      render();
+    } catch {
+      btn.textContent = t("无法保存", "Storage full", "Tallennusvirhe");
+    }
+  };
+}
+
 function render() {
+  library();
+  const browsing = !!query || savedOnly || day !== dates[0];
   document.documentElement.lang = lang;
   for (const id of ["tabs", "news", "side", "tools"]) $(id).replaceChildren();
   const report = data.reports.find((r) => r.channel === current);
   $("title").textContent = t("今日早报", "Morning brief", "Aamukatsaus");
-  $("date").textContent = stamp(report.end_utc) + "  ·  UTC+8";
+  $("date").textContent =
+    (query || savedOnly ? t("跨频道", "All channels", "Kaikki aiheet") : day) +
+    "  ·  UTC+8";
   for (const r of data.reports) {
     const b = el(
       $("tabs"),
       "button",
-      channelLabel(r.channel) + "  " + r.items.length,
+      channelLabel(r.channel) +
+        "  " +
+        (data.archive[day]?.[r.channel]?.length || 0),
     );
     b.setAttribute("aria-pressed", String(current === r.channel));
     b.onclick = () => {
       current = r.channel;
+      resetFilters();
       render();
     };
   }
-  const stories = report.digest?.stories || [];
+  const stories = findStories();
   const news = $("news");
   const tools = $("tools");
   const filter = el(
@@ -101,7 +205,18 @@ function render() {
       "note",
     );
 
-  if (!report.items.length)
+  if (browsing && !stories.length)
+    el(
+      news,
+      "p",
+      t(
+        "没有匹配的摘要或这天尚无早报。",
+        "No matching stories or issue.",
+        "Ei osumia tai numeroa.",
+      ),
+      "panel",
+    );
+  else if (!browsing && !report.items.length)
     el(
       news,
       "p",
@@ -112,7 +227,7 @@ function render() {
       ),
       "panel",
     );
-  else if (!stories.length || report.digest.status !== "ready")
+  else if (!browsing && (!stories.length || report.digest?.status !== "ready"))
     el(
       news,
       "p",
@@ -126,6 +241,13 @@ function render() {
   for (const story of stories.filter((s) => s.score >= minimum)) {
     const text = story.text[lang] || story.text.en;
     const article = el(news, "article");
+    star(article, story);
+    if (browsing)
+      el(
+        article,
+        "small",
+        channelLabel(story.channel) + " · " + story.day + " ",
+      );
     if (story.revised)
       el(article, "small", t("已修订", "Revised", "Päivitetty"));
     el(
@@ -149,6 +271,17 @@ function render() {
     );
     links(article, story.references);
     if (story.text.fi) study(article, story);
+  }
+  if (browsing) {
+    el(
+      $("side"),
+      "p",
+      stories.filter((s) => s.score >= minimum).length +
+        " " +
+        t("条摘要", "stories", "uutista"),
+      "panel",
+    );
+    return;
   }
   const list = el(news, "details");
   list.open = !stories.length;

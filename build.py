@@ -2,6 +2,7 @@
 
 import json
 from core.indicators import indicators
+from core.learning import lessons
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -16,7 +17,7 @@ def build(src=ROOT / "output/public", dest=ROOT / "output/site"):
         reports.append(report)
     if not reports:
         raise RuntimeError("No public channels")
-    payload = dict(reports=reports)
+    payload = dict(reports=reports, wordLicense=lessons(reports))
     if any(r["channel"] == "economy" for r in reports):
         payload["metrics"] = indicators()
     web = ROOT / "web"

@@ -40,6 +40,7 @@ function render(){
  el(article,'h2',text.summary)
  el(article,'p',t('AI 解读','AI analysis','Tekoälyn arvio')+' · '+text.analysis,'note')
  links(article,story.references)
+ if(story.text.fi)study(article,story)
  }
  const list=el(news,'details')
  list.open=!stories.length
@@ -86,4 +87,33 @@ function charts(side){
  }
  if(data.metrics.series.length<3)el(panel,'p',t('部分数据暂不可用','Some data unavailable','Tietoja puuttuu'))
  el(panel,'small',t('构建时获取','Fetched','Haettu')+' '+stamp(data.metrics.fetched)+' UTC+8')
+}
+function study(parent,story){
+ const box=el(parent,'details',null,'study')
+ el(box,'summary',t('芬兰语跟读','Practise Finnish','Harjoittele suomea'))
+ const sentence=story.text.fi.summary
+ el(box,'p',sentence).lang='fi'
+ if('speechSynthesis' in window){
+ const play=el(box,'button',t('慢速朗读','Read slowly','Lue hitaasti'))
+ play.onclick=()=>{
+ speechSynthesis.cancel()
+ const u=new SpeechSynthesisUtterance(sentence)
+ u.lang='fi-FI';u.rate=0.78
+ u.onerror=()=>{play.textContent=t('未能朗读，请检查芬兰语语音','Check Finnish voice settings','Tarkista puheasetukset')}
+ speechSynthesis.speak(u)
+ }
+ }
+ const gloss=el(box,'details')
+ el(gloss,'summary',t('查看译文','Translation','Käännös'))
+ for(const l of ['zh','en'])el(gloss,'p',story.text[l].summary).lang=l
+ for(const [fi,zh,level] of story.words||[]){
+ const row=el(box,'div',null,'row')
+ el(row,'b',fi+' · '+level);el(row,'span',zh)
+ }
+ links(box,[{url:'https://sisumind.github.io/finnish-learn/',source:'Finnish Learn'}])
+}
+if(data.wordLicense){
+ const info=el(document.querySelector('footer'),'details')
+ el(info,'summary','Finnish Learn · MIT')
+ el(info,'p',data.wordLicense)
 }

@@ -42,3 +42,7 @@ python brief.py --channel finland
 运行 python brief.py --public --scheduled 后运行 python build.py。可直接打开 output/site/index.html。每次构建也会生成 website 构件。仓库 Settings → Pages → Source 选择 GitHub Actions 后，完整成功的 main 构建可自动部署。
 
 经济频道显示欧洲央行 EUR/CNY、EUR/USD 参考汇率和美国劳工统计局未季调 CPI-U 指数。标注的是最近两次有效观测的相对变化，非同比。数据为构建时抓取，可能滞后。
+
+## Finnish Learn
+
+芬兰语摘要支持系统语音慢读、中英文对照和词卡。构建时使用 SisuMind/finnish-learn 固定版本的词库和 MIT 声明，仅匹配完整词形，不猜测变格。未读取或修改学习进度。本地可把该项目克隆至 finnish-learn 子目录。

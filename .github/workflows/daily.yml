@@ -89,6 +89,17 @@ jobs:
           pattern: sisu-brief-*
           merge-multiple: true
           path: output/public
+      - uses: actions/checkout@v6
+        continue-on-error: true
+        with:
+          repository: SisuMind/finnish-learn
+          ref: 2e9ca0d68fbc84ec170a49c7c200acd4da0da321
+          path: finnish-learn
+          sparse-checkout: |
+            data/import/words.csv
+            LICENSE
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - run: python build.py
       - uses: actions/upload-artifact@v6
         with:

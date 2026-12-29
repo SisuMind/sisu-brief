@@ -22,3 +22,4 @@ summary{cursor:pointer;font-weight:600}.row{border-top:1px solid #e2e8e3;padding
 summary+.row{margin-top:14px}
 footer{border-top:1px solid #d6dfd8;padding:24px 0;margin-top:25px}
 @media(max-width:760px){.layout{grid-template-columns:minmax(0,1fr);gap:0}.bar{height:64px;font-size:22px}article,.panel,details{padding:16px}h2{font-size:19px}nav button{padding:8px 11px}.kicker{margin-top:23px}select{padding:7px}}
+.study,.study details,footer details{margin:12px 0 0;padding:12px;background:#f8faf5}.study p[lang=fi]{font:21px/1.6 Georgia,serif}.study .row{margin-top:10px}

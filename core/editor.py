@@ -3,6 +3,7 @@
 import json
 import os
 import re
+from decimal import Decimal
 from urllib.request import Request, urlopen
 
 ENDPOINT = "http://127.0.0.1:11434/api/chat"
@@ -101,7 +102,30 @@ def translation_conflict(title, summary):
         return True
     if "raketti" in title and re.search("vuosi vaihtuu|uudenvuoden|aattoilta", title):
         return "火箭" in summary
+    if "sikarut" in title and re.search("非洲地区|非洲境内|在非洲(?!猪瘟)", summary):
+        return True
+    if "kuopion kaupunki" in title and "helsin" not in title and "赫尔辛基" in summary:
+        return True
     return False
+
+
+def amounts_match(zh, en):
+    # Compare like-for-like monetary magnitudes when both translations name CNY.
+    def amount(number, unit):
+        return Decimal(number.replace(",", "")) * Decimal(10) ** unit
+
+    chinese = {
+        amount(n, 12 if u == "万亿" else 8)
+        for n, u in re.findall(r"(\d[\d,]*(?:[.]\d+)?)\s*(万亿|亿)元", zh)
+    }
+    english = {
+        amount(n, {"million": 6, "billion": 9, "trillion": 12}[u])
+        for n, u in re.findall(
+            r"(\d[\d,]*(?:[.]\d+)?)\s+(million|billion|trillion)\s+(?:yuan|cny|rmb)",
+            en.lower(),
+        )
+    }
+    return not (chinese and english) or chinese == english
 
 
 def validate(groups, items, languages):
@@ -149,11 +173,15 @@ def edit(items, config, prompt):
             checked = validate(groups, batch, config["languages"])
             for group, story in zip(groups, checked, strict=True):
                 summary = story["text"].get("zh", {}).get("summary", "")
-                if any(
-                    translation_conflict(batch[i]["title"], summary)
+                if not amounts_match(
+                    summary, story["text"].get("en", {}).get("summary", "")
+                ) or any(
+                    translation_conflict(
+                        batch[i]["title"] + " " + batch[i].get("excerpt", ""), summary
+                    )
                     for i in group["ids"]
                 ):
-                    print("::warning::Omitted ambiguous Finnish translation")
+                    print("::warning::Omitted inconsistent translation")
                     errors += 1
                     continue
                 stories.append(story)

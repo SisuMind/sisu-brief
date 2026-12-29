@@ -1,0 +1,199 @@
+{
+  "https://www.stats.gov.cn/sj/zxfb/202612/t20261228_1966164.html": {
+    "score": 98,
+    "text": {
+      "zh": {
+        "summary": "国家统计局最终核实，2025 年中国现价 GDP 为 140.0573 万亿元，较初步核算下调 1,306 亿元。",
+        "analysis": "这是对当年经济总量的修订，不能据此判断实际增速下降了多少。"
+      },
+      "en": {
+        "summary": "China revised its 2025 GDP at current prices down by 130.6 billion yuan to 140.0573 trillion yuan.",
+        "analysis": "The nominal revision alone does not tell us how much real growth changed."
+      }
+    }
+  },
+  "https://www.chinanews.com.cn/cj/2026/12-28/10756331.shtml": {
+    "score": 52,
+    "text": {
+      "zh": {
+        "summary": "中国深海感知和探测设备种类增加，海洋资源开发能力随之提升。",
+        "analysis": "报道未给出设备订单或产量，暂时难以判断对产业收入的影响。"
+      },
+      "en": {
+        "summary": "China has expanded its range of deep-sea sensing and exploration equipment.",
+        "analysis": "Without order or output figures, the effect on industry revenue remains unclear."
+      }
+    }
+  },
+  "https://www.chinanews.com.cn/cj/2026/12-28/10756327.shtml": {
+    "score": 59,
+    "text": {
+      "zh": {
+        "summary": "中国冬季旅游出现双向客流，游客北上赏雪、南下避寒。",
+        "analysis": "两个方向都有需求，但目前缺少人均消费数据。"
+      },
+      "en": {
+        "summary": "Winter travellers in China are heading north for snow and south for warmth.",
+        "analysis": "Visitor interest in both regions gives little indication of spending per trip."
+      }
+    }
+  },
+  "https://www.theguardian.com/business/2026/dec/28/london-exodus-of-residents-oecd-andy-burnham": {
+    "score": 67,
+    "text": {
+      "zh": {
+        "summary": "据《卫报》报道，伦敦自 2006 年以来向英国其他地区净流出约 180 万人。",
+        "analysis": "这项数据只反映英国内部迁移，不能据此推断伦敦总人口减少了同样的数量。"
+      },
+      "en": {
+        "summary": "The Guardian reports a net outflow of 1.8 million residents from London to other parts of the UK since 2006.",
+        "analysis": "This figure covers domestic moves. International migration and natural change also affect total population."
+      }
+    }
+  },
+  "https://www.chinanews.com.cn/cj/2026/12-28/10756229.shtml": {
+    "score": 79,
+    "text": {
+      "zh": {
+        "summary": "2025 年中国版权产业增加值达 10.49 万亿元，同比增长 4.22%，占 GDP 的 7.48%。",
+        "analysis": "占比较上年增加 0.02 个百分点，行业在整体经济中的份额小幅上升。"
+      },
+      "en": {
+        "summary": "China’s copyright industries generated 10.49 trillion yuan in value added in 2025, up 4.22% year on year.",
+        "analysis": "Their share of GDP rose by 0.02 percentage points to 7.48%, a modest increase."
+      }
+    }
+  },
+  "https://www.stats.gov.cn/sj/zxfb/202612/t20261227_1966162.html": {
+    "score": 71,
+    "text": {
+      "zh": {
+        "summary": "国家统计局发布的监测结果显示，长三角一体化发展指数继续上升。",
+        "analysis": "判断哪些领域带动了上升，还需要看分项指标。"
+      },
+      "en": {
+        "summary": "China’s statistics office reports a further rise in the Yangtze River Delta integration index.",
+        "analysis": "A breakdown by component would help identify the main drivers."
+      }
+    }
+  },
+  "https://yle.fi/a/74-20264252?origin=rss": {
+    "score": 94,
+    "text": {
+      "zh": {
+        "summary": "据 Yle 报道，一枚俄罗斯导弹落入芬兰 Pyhäjärvi。芬兰总统表示，俄方在拉多加湖上空拦截失败。",
+        "analysis": "报道没有证据表明 Pyhäjärvi 是预定目标。"
+      },
+      "en": {
+        "summary": "Yle reports that a Russian missile ended up in Pyhäjärvi, Finland. Finland’s president said interception over Lake Ladoga failed.",
+        "analysis": "The report does not establish that Pyhäjärvi was the intended target."
+      },
+      "fi": {
+        "summary": "Venäläinen ohjus päätyi Pyhäjärvelle. Suomen presidentin mukaan ohjusta ei saatu pysäytettyä Laatokalla.",
+        "analysis": "Uutisesta ei selviä, mikä ohjuksen alkuperäinen kohde oli."
+      }
+    }
+  },
+  "https://yle.fi/a/74-20264228?origin=rss": {
+    "score": 87,
+    "text": {
+      "zh": {
+        "summary": "圣诞节当天，奥卢警方在芬兰国防军引爆导弹前，向周边 10 公里范围内的手机发出警报。",
+        "analysis": "这是一次面向特定区域的预警，报道回顾的是当日处置。"
+      },
+      "en": {
+        "summary": "On Christmas Day, Oulu police alerted phones within 10 km of the missile before the Finnish Defence Forces detonated it.",
+        "analysis": "The report describes a local warning issued during that operation."
+      },
+      "fi": {
+        "summary": "Oulun poliisi lähetti joulupäivänä vaaratiedotteen puhelimiin 10 kilometrin säteellä ohjuksesta.",
+        "analysis": "Viesti koski lähialuetta. Se lähetettiin ennen kuin Puolustusvoimat räjäytti ohjuksen."
+      }
+    }
+  },
+  "https://yle.fi/a/74-20264249?origin=rss": {
+    "score": 53,
+    "text": {
+      "zh": {
+        "summary": "Yle 分析了特朗普对古巴、伊朗和委内瑞拉民众作出的自由承诺。",
+        "analysis": "承诺如何兑现、何时兑现仍不明确。"
+      },
+      "en": {
+        "summary": "Yle examines Trump’s promises of freedom to people in Cuba, Iran and Venezuela.",
+        "analysis": "How and when those promises might translate into action remains unclear."
+      },
+      "fi": {
+        "summary": "Yle kertoo Trumpin lupauksista Kuuban, Iranin ja Venezuelan asukkaille.",
+        "analysis": "Vielä ei tiedetä, miten tai milloin lupaukset toteutuvat."
+      }
+    }
+  },
+  "https://yle.fi/a/74-20264194?origin=rss": {
+    "score": 84,
+    "text": {
+      "zh": {
+        "summary": "一项调查显示，四分之三的芬兰退休受访者反对削减养老金。",
+        "analysis": "调查显示了退休群体的态度，尚不能据此判断政府会采取哪些措施。"
+      },
+      "en": {
+        "summary": "Three in four Finnish retirees surveyed oppose pension cuts.",
+        "analysis": "The poll measures opinion and does not establish what policy the government will adopt."
+      },
+      "fi": {
+        "summary": "Kolme neljästä kyselyyn vastanneesta eläkeläisestä vastustaa eläkkeiden leikkauksia.",
+        "analysis": "Kysely kertoo mielipiteistä. Se ei kerro, mitä hallitus päättää."
+      }
+    }
+  },
+  "https://yle.fi/a/74-20264157?origin=rss": {
+    "score": 89,
+    "text": {
+      "zh": {
+        "summary": "芬兰消费者信心在 12 月较上月略有回升，但整体仍偏弱。",
+        "analysis": "与去年同期相比，居民对家庭财务和芬兰经济的信心依然较低。"
+      },
+      "en": {
+        "summary": "Finnish consumer confidence edged higher in December but remained weak.",
+        "analysis": "Confidence in household finances and Finland’s economy was still lower than a year earlier."
+      },
+      "fi": {
+        "summary": "Kuluttajien luottamus talouteen parani hieman joulukuussa, mutta se on yhä heikko.",
+        "analysis": "Luottamus omaan ja Suomen talouteen oli heikompi kuin vuosi sitten."
+      }
+    }
+  },
+  "https://yle.fi/a/74-20264245?origin=rss": {
+    "score": 49,
+    "text": {
+      "zh": {
+        "summary": "芬兰食品管理局下调了猎捕野猪的奖励。",
+        "analysis": "芬兰境内非洲猪瘟感染区和额外限制区的奖励仍高于其他地区。"
+      },
+      "en": {
+        "summary": "The Finnish Food Authority is reducing rewards for hunting wild boar.",
+        "analysis": "Payments remain higher in areas of Finland subject to African swine fever controls."
+      },
+      "fi": {
+        "summary": "Ruokavirasto pienentää villisikojen metsästyksestä maksettavia palkkioita.",
+        "analysis": "Palkkio on suurempi niillä Suomen alueilla, joilla on afrikkalaisen sikaruton takia rajoituksia."
+      }
+    }
+  },
+  "https://www.kuopio.fi/2026/12/28/kuopion-kaupunki-uudistaa-hankintajarjestelmansa-tarjouskilpailut-jatkossa-yhdessa-palvelussa/": {
+    "score": 85,
+    "text": {
+      "zh": {
+        "summary": "库奥皮奥市政府将于 2027 年 1 月 1 日启用 Cloudia 采购管理系统。",
+        "analysis": "招标集中到同一平台后，企业查找和参与市政采购项目可能更方便。"
+      },
+      "en": {
+        "summary": "The City of Kuopio will introduce Cloudia’s procurement system on 1 January 2027.",
+        "analysis": "A single tendering service could make it easier for businesses to find and enter municipal tenders."
+      },
+      "fi": {
+        "summary": "Kuopion kaupunki ottaa Cloudian hankintajärjestelmän käyttöön 1.1.2027.",
+        "analysis": "Yritysten voi olla helpompi osallistua tarjouskilpailuihin, kun ne ovat yhdessä palvelussa."
+      }
+    }
+  }
+}

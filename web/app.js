@@ -126,6 +126,8 @@ function render() {
   for (const story of stories.filter((s) => s.score >= minimum)) {
     const text = story.text[lang] || story.text.en;
     const article = el(news, "article");
+    if (story.revised)
+      el(article, "small", t("已修订", "Revised", "Päivitetty"));
     el(
       article,
       "div",

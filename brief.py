@@ -8,7 +8,7 @@ from pathlib import Path
 import yaml
 
 from core.collector import BEIJING, run
-from core.editor import edit, rank
+from core.editor import edit, rank, validate
 
 ROOT = Path(__file__).resolve().parent
 CHANNELS = ROOT / "channels"
@@ -39,7 +39,37 @@ def channel(name, end, enrich=None):
     result.update(channel=name, title=config["title"], languages=config["languages"])
     result["items"].sort(key=rank, reverse=True)
     if enrich and result["items"]:
-        result["ai"] = enrich(result["items"][: config["limit"]], config, prompt)
+        selected = result["items"][: config["limit"]]
+        review = (
+            ROOT / "reviews" / (end.astimezone(BEIJING).date().isoformat() + ".json")
+        )
+        corrections = (
+            json.loads(review.read_text(encoding="utf8")) if review.exists() else {}
+        )
+        fixed = []
+        pending = []
+        for item in selected:
+            record = corrections.get(item["references"][0]["url"])
+            if record:
+                checked = validate(
+                    [dict(record, ids=[0])], [item], config["languages"]
+                )[0]
+                checked["revised"] = True
+                fixed.append(checked)
+            else:
+                pending.append(item)
+        digest = (
+            enrich(pending, config, prompt)
+            if pending
+            else {"status": "ready", "stories": []}
+        )
+        if fixed:
+            digest["stories"] = sorted(
+                fixed + digest["stories"], key=lambda x: -x["score"]
+            )
+            if digest["status"] != "ready":
+                digest["status"] = "partial"
+        result["ai"] = digest
     return result
 
 

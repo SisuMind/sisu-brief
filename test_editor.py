@@ -55,3 +55,30 @@ class Editor(unittest.TestCase):
         result = edit(batch, dict(limit=3, languages=["zh"]), "")
         self.assertEqual(result["status"], "partial")
         self.assertEqual(len(result["stories"]), 1)
+
+    def test_units(self):
+        from core.editor import amounts_match
+
+        self.assertTrue(
+            amounts_match(
+                "1400573亿元，减少1,306亿元",
+                "140.0573 trillion yuan, down 130.6 billion yuan",
+            )
+        )
+        self.assertFalse(amounts_match("1400573亿元", "1400573 billion CNY"))
+
+    @patch.dict("os.environ", BRIEF_MODEL="mock")
+    @patch("core.editor.generate")
+    def test_conflicting_currency_not_published(self, generate):
+        generate.return_value = [
+            dict(
+                group,
+                text=dict(
+                    zh=dict(summary="1306亿元", analysis="修订"),
+                    en=dict(summary="1306 billion yuan", analysis="Revision"),
+                ),
+            )
+        ]
+        self.assertFalse(
+            edit(items, dict(limit=3, languages=["zh", "en"]), "")["stories"]
+        )

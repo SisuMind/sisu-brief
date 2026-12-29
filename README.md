@@ -1,6 +1,6 @@
 # Sisu Brief
 
-SisuMind 的多频道资讯采集器 · v0.3
+SisuMind 的多频道资讯采集器 · v0.5
 
 | 频道 | 内容 | 后续摘要语言 |
 | --- | --- | --- |
@@ -8,7 +8,7 @@ SisuMind 的多频道资讯采集器 · v0.3
 | finland | Yle 芬兰语头条、最新消息和英文新闻（含国际报道） | 中文、英文、芬兰语 |
 | kuopio | Kuopio 市政府公告 | 中文、英文、芬兰语 |
 
-当前版本采集 RSS / Atom，按发布时间过滤、合并重复链接或相同标题，保留来源并检查订阅源健康状态。Actions 使用 GitHub Models，每频道最多两批、每批六条，按批合并同事件并评分。可用仓库变量 DISABLE_AI=true 停用，BRIEF_MODEL 指定模型。本地仅在设置 MODELS_TOKEN 时调用。
+当前版本采集 RSS / Atom，按发布时间过滤、合并重复链接或相同标题，保留来源并检查订阅源健康状态。Actions 使用 Ollama 本地 Qwen3 4B，每频道最多两批、每批三条，按批合并同事件并评分。可用仓库变量 DISABLE_AI=true 停用。本地先 ollama pull qwen3:4b-instruct，启动 Ollama，设置 BRIEF_MODEL=qwen3:4b-instruct 后调用。
 
 ## 运行
 
@@ -40,3 +40,5 @@ python brief.py --channel finland
 ## Web
 
 运行 python brief.py --public --scheduled 后运行 python build.py。可直接打开 output/site/index.html。每次构建也会生成 website 构件。仓库 Settings → Pages → Source 选择 GitHub Actions 后，完整成功的 main 构建可自动部署。
+
+经济频道显示欧洲央行 EUR/CNY、EUR/USD 参考汇率和美国劳工统计局未季调 CPI-U 指数。标注的是最近两次有效观测的相对变化，非同比。数据为构建时抓取，可能滞后。

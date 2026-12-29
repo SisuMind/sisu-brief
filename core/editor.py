@@ -5,7 +5,7 @@ import os
 import re
 from urllib.request import Request, urlopen
 
-ENDPOINT = "https://models.github.ai/inference/chat/completions"
+ENDPOINT = "http://127.0.0.1:11434/api/chat"
 PRIORITY = re.compile(
     "GDP|CPI|PMI|inflation|interest rate|employment|央行|通胀|降息|就业|统计局|Kela|Migri|asuminen|koulu|työllisyys",
     re.I,
@@ -49,38 +49,38 @@ characters. No copied headlines, URLs, advice, invented facts or numbers.
         {"id": i, "title": x["title"][:160], "context": x["excerpt"][:240]}
         for i, x in enumerate(items)
     ]
+
+    def obj(**props):
+        return {
+            "type": "object",
+            "properties": props,
+            "required": list(props),
+            "additionalProperties": False,
+        }
+
+    line = obj(summary={"type": "string"}, analysis={"type": "string"})
+    group = obj(
+        ids={"type": "array", "items": {"type": "integer"}},
+        score={"type": "integer"},
+        text=obj(**{lang: line for lang in languages}),
+    )
     body = dict(
-        model=os.getenv("BRIEF_MODEL") or "openai/gpt-4.1-mini",
+        model=os.environ["BRIEF_MODEL"],
+        stream=False,
+        format=obj(groups={"type": "array", "items": group}),
         messages=[
             dict(role="system", content=instruction),
             dict(role="user", content=json.dumps(data, ensure_ascii=False)),
         ],
-        temperature=0.1,
-        max_tokens=3500,
-        response_format={"type": "json_object"},
+        options=dict(temperature=0, num_ctx=4096, num_predict=1800),
     )
     req = Request(
         ENDPOINT,
         json.dumps(body).encode(),
-        headers={
-            "Authorization": "Bearer " + os.environ["MODELS_TOKEN"],
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "X-GitHub-Api-Version": "2022-11-28",
-        },
+        headers={"Content-Type": "application/json"},
     )
-    with urlopen(req, timeout=55) as response:
-        raw = response.read()
-        print(
-            "Inference HTTP",
-            response.status,
-            response.headers.get_content_type(),
-            len(raw),
-        )
-        choice = json.loads(raw)["choices"][0]
-        answer = choice["message"]["content"]
-        print("Inference finish", choice.get("finish_reason"), len(answer))
-        return parse_answer(answer)
+    with urlopen(req, timeout=200) as response:
+        return parse_answer(json.load(response)["message"]["content"])
 
 
 def parse_answer(answer):
@@ -121,13 +121,13 @@ def validate(groups, items, languages):
 
 
 def edit(items, config, prompt):
-    ranked = sorted(items, key=rank, reverse=True)[: min(config["limit"], 12)]
-    if not os.getenv("MODELS_TOKEN"):
+    ranked = sorted(items, key=rank, reverse=True)[: min(config["limit"], 6)]
+    if not os.getenv("BRIEF_MODEL"):
         return dict(status="disabled", stories=[])
     stories = []
     errors = 0
-    for start in range(0, len(ranked), 6):
-        batch = ranked[start : start + 6]
+    for start in range(0, len(ranked), 3):
+        batch = ranked[start : start + 3]
         try:
             stories.extend(
                 validate(generate(batch, config, prompt), batch, config["languages"])

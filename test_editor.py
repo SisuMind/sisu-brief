@@ -22,7 +22,7 @@ class Editor(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate([dict(group, ids=ids)], items, ["en"])
 
-    @patch.dict("os.environ", MODELS_TOKEN="mock")
+    @patch.dict("os.environ", BRIEF_MODEL="mock")
     @patch("core.editor.generate", side_effect=TimeoutError)
     def test_fallback(self, generate):
         self.assertEqual(

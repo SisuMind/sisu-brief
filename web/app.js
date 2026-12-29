@@ -50,6 +50,7 @@ function render(){
  el(row,'small',stamp(i.published_utc))
  }
  const side=$('side')
+ if(current==="economy"&&data.metrics)charts(side)
  const panel=el(side,'div',null,'panel')
  el(panel,'h3',t('订阅源状态','Source health','Lähteiden tila'))
  for(const h of report.health){
@@ -61,3 +62,28 @@ function render(){
 }
 $('language').onchange=e=>{lang=e.target.value;render()}
 render()
+function charts(side){
+ const panel=el(side,'div',null,'panel')
+ el(panel,'h3',t('经济指标','Indicators','Talousluvut'))
+ for(const s of data.metrics.series){
+ const points=s.points, last=points.at(-1),prev=points.at(-2)
+ const values=points.map(p=>p[1]),min=Math.min(...values),range=Math.max(...values)-min||1
+ const line=el(panel,'div',null,'row')
+ el(line,'b',s.name)
+ el(line,'b',last[1].toLocaleString(lang,{maximumFractionDigits:5}))
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+ svg.setAttribute('viewBox','0 0 300 66')
+ svg.setAttribute('aria-hidden','true')
+ const path=document.createElementNS(svg.namespaceURI,'polyline')
+ path.setAttribute('points',values.map((v,i)=>[3+294*i/(values.length-1),62-58*(v-min)/range].join(',')).join(' '))
+ path.setAttribute('stroke','#158067');path.setAttribute('stroke-width','2.5');path.setAttribute('fill','none')
+ svg.append(path);panel.append(svg)
+ const label=el(panel,'small',last[0]+' · '+t('较上次观测','vs previous observation','muutos')+' '+((last[1]/prev[1]-1)*100).toFixed(2)+'% · ')
+ links(label,[{source:s.name.startsWith('EUR')?'ECB':'BLS',url:s.url}])
+ const table=el(panel,'details')
+ el(table,'summary',t('历史观测','Observations','Havainnot'))
+ for(const [date,n] of [...points].reverse())el(table,'div',date+' · '+n,'row')
+ }
+ if(data.metrics.series.length<3)el(panel,'p',t('部分数据暂不可用','Some data unavailable','Tietoja puuttuu'))
+ el(panel,'small',t('构建时获取','Fetched','Haettu')+' '+stamp(data.metrics.fetched)+' UTC+8')
+}

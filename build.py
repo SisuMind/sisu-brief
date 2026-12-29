@@ -1,6 +1,7 @@
 """Build an offline-capable issue using only sanitized public exports."""
 
 import json
+from core.indicators import indicators
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -16,6 +17,8 @@ def build(src=ROOT / "output/public", dest=ROOT / "output/site"):
     if not reports:
         raise RuntimeError("No public channels")
     payload = dict(reports=reports)
+    if any(r["channel"] == "economy" for r in reports):
+        payload["metrics"] = indicators()
     web = ROOT / "web"
     page = (
         (web / "index.html")

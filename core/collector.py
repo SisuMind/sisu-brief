@@ -1,4 +1,5 @@
-"""SisuMind sisu-brief v0.2"""
+"""SisuMind sisu-brief v0.3"""
+
 import html
 import io
 import re
@@ -16,7 +17,7 @@ LIMIT = 12 * 1024 * 1024
 
 
 def fetch(url):
-    req = Request(url, headers={"User-Agent": "SisuMind-SisuBrief/0.1"})
+    req = Request(url, headers={"User-Agent": "SisuMind-SisuBrief/0.3"})
     for attempt in range(2):
         try:
             with urlopen(req, timeout=18) as r:
@@ -64,20 +65,33 @@ def collect(pair, end):
                 title = clean(entry.get("title", ""))
                 link = entry.get("link", "").strip()
                 parts = urlsplit(link)
-                if not title or parts.scheme not in ("https", "http") or not parts.hostname or dt > end:
+                if (
+                    not title
+                    or parts.scheme not in ("https", "http")
+                    or not parts.hostname
+                    or dt > end
+                ):
                     raise ValueError("invalid fields or future date")
             except (ValueError, TypeError, OverflowError):
                 health["invalid"] += 1
                 continue
             latest = max(latest or dt, dt)
             if dt > end - timedelta(days=1):
-                rows.append(dict(title=title, published_utc=dt.isoformat(),
-                                 excerpt=clean(entry.get("summary", ""))[:500],
-                                 references=[dict(source=name, url=link)]))
+                rows.append(
+                    dict(
+                        title=title,
+                        published_utc=dt.isoformat(),
+                        excerpt=clean(entry.get("summary", ""))[:500],
+                        references=[dict(source=name, url=link)],
+                    )
+                )
         if latest is None:
             raise ValueError("no valid entries")
-        health.update(latest_utc=latest.isoformat(), recent=len(rows),
-                      status="stale" if end-latest > timedelta(days=60) else "ok")
+        health.update(
+            latest_utc=latest.isoformat(),
+            recent=len(rows),
+            status="stale" if end - latest > timedelta(days=60) else "ok",
+        )
     except Exception as exc:
         health["error"] = str(exc)[:200]
         return health, []
@@ -86,16 +100,23 @@ def collect(pair, end):
 
 def canonical(url):
     p = urlsplit(url)
-    query = [(k, v) for k, v in parse_qsl(p.query, keep_blank_values=True)
-             if not k.lower().startswith(("utm_", "at_campaign", "at_medium", "fbclid"))]
-    return p._replace(netloc=p.netloc.lower(), query=urlencode(query), fragment="").geturl()
+    query = [
+        (k, v)
+        for k, v in parse_qsl(p.query, keep_blank_values=True)
+        if not k.lower().startswith(("utm_", "at_campaign", "at_medium", "fbclid"))
+    ]
+    return p._replace(
+        netloc=p.netloc.lower(), query=urlencode(query), fragment=""
+    ).geturl()
 
 
 def deduplicate(rows):
     seen, items = {}, []
     for row in rows:
-        keys = [("url", canonical(row["references"][0]["url"])),
-                ("title", row["title"].casefold())]
+        keys = [
+            ("url", canonical(row["references"][0]["url"])),
+            ("title", row["title"].casefold()),
+        ]
         item = next((seen[k] for k in keys if k in seen), None)
         if item is None:
             item = row
@@ -114,6 +135,11 @@ def run(sources, end, enrich=None):
     with ThreadPoolExecutor(max_workers=6) as pool:
         results = list(pool.map(lambda pair: collect(pair, end), sources.items()))
     items = deduplicate([row for _, rows in results for row in rows])
-    return dict(version="0.2", start_utc=(end-timedelta(days=1)).isoformat(),
-                end_utc=end.isoformat(), health=[h for h, _ in results],
-                items=items, ai=enrich(items) if enrich and items else None)
+    return dict(
+        version="0.3",
+        start_utc=(end - timedelta(days=1)).isoformat(),
+        end_utc=end.isoformat(),
+        health=[h for h, _ in results],
+        items=items,
+        ai=enrich(items) if enrich and items else None,
+    )

@@ -1,6 +1,6 @@
 # Sisu Brief
 
-SisuMind 的多频道资讯采集器 · v0.2
+SisuMind 的多频道资讯采集器 · v0.3
 
 | 频道 | 内容 | 后续摘要语言 |
 | --- | --- | --- |
@@ -8,7 +8,7 @@ SisuMind 的多频道资讯采集器 · v0.2
 | finland | Yle 芬兰语头条、最新消息和英文新闻（含国际报道） | 中文、英文、芬兰语 |
 | kuopio | Kuopio 市政府公告 | 中文、英文、芬兰语 |
 
-当前版本采集 RSS / Atom，按发布时间过滤、合并重复链接或相同标题，保留来源并检查订阅源健康状态。尚未调用 AI 或发送通知。
+当前版本采集 RSS / Atom，按发布时间过滤、合并重复链接或相同标题，保留来源并检查订阅源健康状态。Actions 使用 GitHub Models，每频道最多两批、每批六条，按批合并同事件并评分。可用仓库变量 DISABLE_AI=true 停用，BRIEF_MODEL 指定模型。本地仅在设置 MODELS_TOKEN 时调用。
 
 ## 运行
 
@@ -30,7 +30,7 @@ python brief.py --channel finland
 [GitHub Actions](https://github.com/SisuMind/sisu-brief/actions/workflows/daily.yml) 在 main 推送和每天 UTC 23:00（北京时间次日 07:00）触发，也可手动输入频道名或 all。实际启动时间可能延后。各频道独立运行，构件保留 30 天。
 
 - 本地 output/local/频道/brief.json 含标题、时间、摘录及来源。health.json 记录源状态、最新时间、窗口内数量和无效数（含截止时间后的条目）。超过 60 天无更新标记 stale，频道没有健康源时运行失败。
-- Actions 使用 --public，只导出 output/public 下的链接、时间、频道和健康元数据，省略标题、摘录、AI 内容和错误详情。
+- Actions 使用 --public，导出 AI 摘要及 output/public 下的链接、时间、频道和健康元数据，省略标题、摘录和错误详情。
 - 添加频道时在 channels 下新增英文短名目录，参考现有 config.yaml、sources.yaml 和 prompt.md。工作流自动发现目录。languages、limit 和提示词供可选的 enrich(items, config, prompt) 回调使用，不限制原始采集条数。
 
 ## 许可

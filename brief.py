@@ -1,4 +1,5 @@
 """Sisu Brief CLI."""
+
 import argparse
 import json
 from datetime import UTC, datetime, timedelta
@@ -6,6 +7,7 @@ from pathlib import Path
 
 import yaml
 
+from core.editor import edit, rank
 from core.collector import BEIJING, run
 
 ROOT = Path(__file__).resolve().parent
@@ -35,8 +37,9 @@ def channel(name, end, enrich=None):
     prompt = (folder / "prompt.md").read_text(encoding="utf8")
     result = run(sources, end)
     result.update(channel=name, title=config["title"], languages=config["languages"])
+    result["items"].sort(key=rank, reverse=True)
     if enrich and result["items"]:
-        result["ai"] = enrich(result["items"][:config["limit"]], config, prompt)
+        result["ai"] = enrich(result["items"][: config["limit"]], config, prompt)
     return result
 
 
@@ -45,27 +48,43 @@ def publish(result, out, public=False):
     brief = result.copy()
     health = brief.pop("health")
     if public:
-        brief.pop("ai")
-        brief["items"] = [dict(published_utc=i["published_utc"], references=i["references"])
-                          for i in brief["items"]]
-        health = [{k: v for k, v in h.items() if k not in ("error", "warning")} for h in health]
+        ai = brief.pop("ai", None)
+        if isinstance(ai, dict):
+            brief["digest"] = ai
+        brief["items"] = [
+            dict(published_utc=i["published_utc"], references=i["references"])
+            for i in brief["items"]
+        ]
+        health = [
+            {k: v for k, v in h.items() if k not in ("error", "warning")}
+            for h in health
+        ]
     for name, data in [("health", health), ("brief", brief)]:
-        (out / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
+        (out / f"{name}.json").write_text(
+            json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8"
+        )
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--channel", choices=discover()+["all"], default="all")
+    parser.add_argument("--channel", choices=discover() + ["all"], default="all")
     parser.add_argument("--scheduled", action="store_true")
-    parser.add_argument("--public", action="store_true", help="export only links and metadata")
+    parser.add_argument(
+        "--public", action="store_true", help="export only links and metadata"
+    )
     args = parser.parse_args()
     now = datetime.now(UTC)
     end = cutoff(now) if args.scheduled else now
     failed = []
     for name in discover() if args.channel == "all" else [args.channel]:
         try:
-            result = channel(name, end)
-            publish(result, ROOT / "output" / ("public" if args.public else "local") / name, args.public)
+            result = channel(name, end, edit)
+            print("Summary", (result["ai"] or {}).get("status", "empty"))
+            publish(
+                result,
+                ROOT / "output" / ("public" if args.public else "local") / name,
+                args.public,
+            )
             print(name, len(result["items"]), "unique items")
             for h in result["health"]:
                 print(h["source"], h["status"], h["recent"])

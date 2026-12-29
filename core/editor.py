@@ -8,7 +8,7 @@ from urllib.request import Request, urlopen
 ENDPOINT = "http://127.0.0.1:11434/api/chat"
 PRIORITY = re.compile(
     "GDP|CPI|PMI|inflation|interest rate|employment|央行|通胀|降息|就业|统计局|Kela|Migri|asuminen|koulu|työllisyys",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -84,7 +84,9 @@ characters. No copied headlines, URLs, advice, invented facts or numbers.
 
 
 def parse_answer(answer):
-    cleaned = re.sub(r"^\s*```(?:json)?|```\s*$", "", answer, flags=re.I).strip()
+    cleaned = re.sub(
+        r"^\s*```(?:json)?|```\s*$", "", answer, flags=re.IGNORECASE
+    ).strip()
     return json.loads(cleaned)["groups"]
 
 

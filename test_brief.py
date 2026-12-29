@@ -1,5 +1,5 @@
 import unittest
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 from core.collector import run
@@ -66,8 +66,9 @@ class Tests(unittest.TestCase):
 
 class Channels(unittest.TestCase):
     def test_cutoff(self):
-        from brief import cutoff
         from datetime import timedelta
+
+        from brief import cutoff
 
         self.assertEqual(cutoff(END), END)
         self.assertEqual(cutoff(END - timedelta(seconds=1)), END - timedelta(days=1))
@@ -90,10 +91,11 @@ class Channels(unittest.TestCase):
             self.assertIn("zh", report["ai"])
 
     def test_public(self):
-        from brief import publish
-        from tempfile import TemporaryDirectory
-        from pathlib import Path
         import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from brief import publish
 
         report = dict(
             health=[{"error": "secret"}],

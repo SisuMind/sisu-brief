@@ -1,6 +1,7 @@
 import unittest
 from unittest.mock import patch
-from core.editor import validate, edit
+
+from core.editor import edit, validate
 
 items = [
     dict(references=[dict(url=str(n), source="Fed")], title="CPI", published_utc=str(n))

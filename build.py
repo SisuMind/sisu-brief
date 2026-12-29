@@ -1,9 +1,11 @@
 """Build an offline-capable issue using only sanitized public exports."""
 
 import json
+from pathlib import Path
+
 from core.indicators import indicators
 from core.learning import lessons
-from pathlib import Path
+from core.subscriptions import rss
 
 ROOT = Path(__file__).resolve().parent
 
@@ -15,6 +17,8 @@ def build(src=ROOT / "output/public", dest=ROOT / "output/site"):
         report = json.loads(path.read_text())
         report["health"] = json.loads(path.with_name("health.json").read_text())
         reports.append(report)
+        for lang in report["languages"]:
+            (dest / f"{path.parent.name}-{lang}.xml").write_bytes(rss(report, lang))
     if not reports:
         raise RuntimeError("No public channels")
     payload = dict(reports=reports, wordLicense=lessons(reports))

@@ -7,8 +7,8 @@ from pathlib import Path
 
 import yaml
 
-from core.editor import edit, rank
 from core.collector import BEIJING, run
+from core.editor import edit, rank
 
 ROOT = Path(__file__).resolve().parent
 CHANNELS = ROOT / "channels"

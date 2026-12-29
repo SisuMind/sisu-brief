@@ -10,6 +10,9 @@ on:
         required: true
   push:
     branches: [main]
+concurrency:
+  group: sisu-brief-${{ github.ref }}-${{ inputs.channel || 'all' }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -120,3 +123,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/deploy-pages@v4
+  email:
+    needs: [website, collect]
+    if: github.event_name == 'schedule' && github.run_attempt == 1 && vars.MAIL_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: sisu-brief-*
+          merge-multiple: true
+          path: output/public
+      - run: python mail.py
+        env:
+          MAIL_ENABLED: ${{ vars.MAIL_ENABLED }}
+          MAIL_CHANNELS: ${{ vars.MAIL_CHANNELS }}
+          MAIL_LANGUAGES: ${{ vars.MAIL_LANGUAGES }}
+          MAIL_MIN_SCORE: ${{ vars.MAIL_MIN_SCORE }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          MAIL_FROM: ${{ secrets.MAIL_FROM }}

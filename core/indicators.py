@@ -4,7 +4,7 @@ import csv
 import io
 import json
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 from math import isfinite
 from urllib.request import urlopen
 
@@ -69,4 +69,7 @@ def load(pair):
 def indicators():
     with ThreadPoolExecutor(2) as pool:
         results = list(pool.map(load, [(ECB, ecb), (BLS, bls)]))
-    return dict(fetched=datetime.now(UTC).isoformat(), series=sum(results, []))
+    return dict(
+        fetched=datetime.now(UTC).isoformat(),
+        series=[s for batch in results for s in batch],
+    )

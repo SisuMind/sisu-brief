@@ -1,6 +1,7 @@
 import json
 import unittest
-from core.indicators import bls, series, ecb
+
+from core.indicators import bls, ecb, series
 
 
 class Indicators(unittest.TestCase):

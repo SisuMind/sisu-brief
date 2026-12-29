@@ -1,4 +1,4 @@
-"""SisuMind sisu-brief v0.6"""
+"""SisuMind sisu-brief v0.7"""
 
 import html
 import io
@@ -6,7 +6,7 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
-from urllib.parse import urlsplit, parse_qsl, urlencode
+from urllib.parse import parse_qsl, urlencode, urlsplit
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
@@ -17,7 +17,7 @@ LIMIT = 12 * 1024 * 1024
 
 
 def fetch(url):
-    req = Request(url, headers={"User-Agent": "SisuMind-SisuBrief/0.6"})
+    req = Request(url, headers={"User-Agent": "SisuMind-SisuBrief/0.7"})
     for attempt in range(2):
         try:
             with urlopen(req, timeout=18) as r:
@@ -136,7 +136,7 @@ def run(sources, end, enrich=None):
         results = list(pool.map(lambda pair: collect(pair, end), sources.items()))
     items = deduplicate([row for _, rows in results for row in rows])
     return dict(
-        version="0.6",
+        version="0.7",
         start_utc=(end - timedelta(days=1)).isoformat(),
         end_utc=end.isoformat(),
         health=[h for h, _ in results],

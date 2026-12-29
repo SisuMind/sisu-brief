@@ -1,8 +1,8 @@
 # Sisu Brief
 
-SisuMind 的多频道资讯采集器 · v0.5
+SisuMind 的多频道资讯采集器 · v0.7
 
-| 频道 | 内容 | 后续摘要语言 |
+| 频道 | 内容 | 摘要语言 |
 | --- | --- | --- |
 | economy | 中美欧经济数据发布、央行公告及财经新闻 | 中文、英文 |
 | finland | Yle 芬兰语头条、最新消息和英文新闻（含国际报道） | 中文、英文、芬兰语 |
@@ -46,3 +46,22 @@ python brief.py --channel finland
 ## Finnish Learn
 
 芬兰语摘要支持系统语音慢读、中英文对照和词卡。构建时使用 SisuMind/finnish-learn 固定版本的词库和 MIT 声明，仅匹配完整词形，不猜测变格。未读取或修改学习进度。本地可把该项目克隆至 finnish-learn 子目录。
+
+## 个性化订阅
+
+[在线阅读](https://sisumind.github.io/sisu-brief/) · [经济 RSS](https://sisumind.github.io/sisu-brief/economy-zh.xml) · [芬兰 RSS](https://sisumind.github.io/sisu-brief/finland-zh.xml) · [库奥皮奥 RSS](https://sisumind.github.io/sisu-brief/kuopio-zh.xml)
+
+切换频道和语言后点击 RSS 获取对应链接。浏览器只在本机记住最近的频道、语言和重点筛选。经济频道无芬兰语时回退至英文。没有摘要时订阅源列出原文链接。
+
+私人邮件默认关闭。仅支持单一收件地址，只有每日定时任务首次成功构建时才投递，手动执行和重跑均不投递。请在 Settings → Secrets and variables → Actions 配置，切勿把地址、密码或订阅者名单提交到仓库。
+
+| 类型 | 键 | 内容 |
+| --- | --- | --- |
+| Secrets | SMTP_HOST、SMTP_USER、SMTP_PASSWORD | SMTP over TLS，端口 465，使用专用应用密码 |
+| Secrets | MAIL_FROM、MAIL_TO | 单一发信和收信地址 |
+| Variables | MAIL_CHANNELS | 默认全部，可填 economy,finland |
+| Variables | MAIL_LANGUAGES | 默认 zh,en，可包含 fi，逗号分隔不加空格 |
+| Variables | MAIL_MIN_SCORE | 默认 0，可选 70 只收重点，无匹配则不发 |
+| Variables | MAIL_ENABLED | 确认收件地址和授权后设为 true 启用，删除即可停用 |
+
+每频道每语言最多六条，模型不可用且阈值为零时按链接降级。模型输出可能含错误，阅读重要信息请核对原始来源。

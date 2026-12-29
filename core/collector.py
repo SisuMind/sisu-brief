@@ -1,0 +1,119 @@
+"""SisuMind sisu-brief v0.2"""
+import html
+import io
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+from urllib.parse import urlsplit, parse_qsl, urlencode
+from urllib.request import Request, urlopen
+from zoneinfo import ZoneInfo
+
+import feedparser
+
+BEIJING = ZoneInfo("Asia/Shanghai")
+LIMIT = 12 * 1024 * 1024
+
+
+def fetch(url):
+    req = Request(url, headers={"User-Agent": "SisuMind-SisuBrief/0.1"})
+    for attempt in range(2):
+        try:
+            with urlopen(req, timeout=18) as r:
+                data = r.read(LIMIT + 1)
+                if len(data) > LIMIT:
+                    raise ValueError("feed exceeds 12 MiB")
+                return data
+        except OSError as exc:
+            if attempt or getattr(exc, "code", 500) < 500:
+                raise
+            time.sleep(1)
+
+
+def timestamp(entry, url):
+    raw = entry.get("published") or entry.get("updated", "")
+    if urlsplit(url).hostname == "www.stats.gov.cn":
+        dt = datetime.fromisoformat(raw)
+        return (dt if dt.tzinfo else dt.replace(tzinfo=BEIJING)).astimezone(UTC)
+    key = "published_parsed" if entry.get("published") else "updated_parsed"
+    parsed = entry.get(key)
+    if not parsed:
+        raise ValueError("missing timestamp")
+    return datetime(*parsed[:6], tzinfo=UTC)
+
+
+def clean(value):
+    return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", value)).split())
+
+
+def collect(pair, end):
+    name, url = pair
+    health = dict(source=name, url=url, status="error", invalid=0, recent=0)
+    rows = []
+    try:
+        feed = feedparser.parse(io.BytesIO(fetch(url)))
+        if not feed.version or not feed.entries:
+            raise ValueError("empty or invalid RSS/Atom")
+        if feed.bozo:
+            health["warning"] = str(feed.bozo_exception)[:180]
+        health["entries"] = len(feed.entries)
+        latest = None
+        for entry in feed.entries:
+            try:
+                dt = timestamp(entry, url)
+                title = clean(entry.get("title", ""))
+                link = entry.get("link", "").strip()
+                parts = urlsplit(link)
+                if not title or parts.scheme not in ("https", "http") or not parts.hostname or dt > end:
+                    raise ValueError("invalid fields or future date")
+            except (ValueError, TypeError, OverflowError):
+                health["invalid"] += 1
+                continue
+            latest = max(latest or dt, dt)
+            if dt > end - timedelta(days=1):
+                rows.append(dict(title=title, published_utc=dt.isoformat(),
+                                 excerpt=clean(entry.get("summary", ""))[:500],
+                                 references=[dict(source=name, url=link)]))
+        if latest is None:
+            raise ValueError("no valid entries")
+        health.update(latest_utc=latest.isoformat(), recent=len(rows),
+                      status="stale" if end-latest > timedelta(days=60) else "ok")
+    except Exception as exc:
+        health["error"] = str(exc)[:200]
+        return health, []
+    return health, rows
+
+
+def canonical(url):
+    p = urlsplit(url)
+    query = [(k, v) for k, v in parse_qsl(p.query, keep_blank_values=True)
+             if not k.lower().startswith(("utm_", "at_campaign", "at_medium", "fbclid"))]
+    return p._replace(netloc=p.netloc.lower(), query=urlencode(query), fragment="").geturl()
+
+
+def deduplicate(rows):
+    seen, items = {}, []
+    for row in rows:
+        keys = [("url", canonical(row["references"][0]["url"])),
+                ("title", row["title"].casefold())]
+        item = next((seen[k] for k in keys if k in seen), None)
+        if item is None:
+            item = row
+            items.append(item)
+        else:
+            for ref in row["references"]:
+                if ref not in item["references"]:
+                    item["references"].append(ref)
+        for key in keys:
+            seen[key] = item
+    return sorted(items, key=lambda x: x["published_utc"], reverse=True)
+
+
+def run(sources, end, enrich=None):
+    """Optional enrich(items) returns bilingual summaries and analysis for this channel."""
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        results = list(pool.map(lambda pair: collect(pair, end), sources.items()))
+    items = deduplicate([row for _, rows in results for row in rows])
+    return dict(version="0.2", start_utc=(end-timedelta(days=1)).isoformat(),
+                end_utc=end.isoformat(), health=[h for h, _ in results],
+                items=items, ai=enrich(items) if enrich and items else None)

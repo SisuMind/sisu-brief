@@ -1,0 +1,82 @@
+"""Sisu Brief CLI."""
+import argparse
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import yaml
+
+from core.collector import BEIJING, run
+
+ROOT = Path(__file__).resolve().parent
+CHANNELS = ROOT / "channels"
+
+
+def discover():
+    return sorted(p.parent.name for p in CHANNELS.glob("*/config.yaml"))
+
+
+def cutoff(now):
+    local = now.astimezone(BEIJING)
+    end = local.replace(hour=7, minute=0, second=0, microsecond=0)
+    if end > local:
+        end -= timedelta(days=1)
+    return end.astimezone(UTC)
+
+
+def channel(name, end, enrich=None):
+    if name not in discover():
+        raise ValueError("unknown channel")
+    folder = CHANNELS / name
+    config = yaml.safe_load((folder / "config.yaml").read_text(encoding="utf8"))
+    sources = yaml.safe_load((folder / "sources.yaml").read_text(encoding="utf8"))
+    if not sources or not all(url.startswith("https://") for url in sources.values()):
+        raise ValueError("expected HTTPS feed URLs")
+    prompt = (folder / "prompt.md").read_text(encoding="utf8")
+    result = run(sources, end)
+    result.update(channel=name, title=config["title"], languages=config["languages"])
+    if enrich and result["items"]:
+        result["ai"] = enrich(result["items"][:config["limit"]], config, prompt)
+    return result
+
+
+def publish(result, out, public=False):
+    out.mkdir(exist_ok=True, parents=True)
+    brief = result.copy()
+    health = brief.pop("health")
+    if public:
+        brief.pop("ai")
+        brief["items"] = [dict(published_utc=i["published_utc"], references=i["references"])
+                          for i in brief["items"]]
+        health = [{k: v for k, v in h.items() if k not in ("error", "warning")} for h in health]
+    for name, data in [("health", health), ("brief", brief)]:
+        (out / f"{name}.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--channel", choices=discover()+["all"], default="all")
+    parser.add_argument("--scheduled", action="store_true")
+    parser.add_argument("--public", action="store_true", help="export only links and metadata")
+    args = parser.parse_args()
+    now = datetime.now(UTC)
+    end = cutoff(now) if args.scheduled else now
+    failed = []
+    for name in discover() if args.channel == "all" else [args.channel]:
+        try:
+            result = channel(name, end)
+            publish(result, ROOT / "output" / ("public" if args.public else "local") / name, args.public)
+            print(name, len(result["items"]), "unique items")
+            for h in result["health"]:
+                print(h["source"], h["status"], h["recent"])
+            if not any(h["status"] == "ok" for h in result["health"]):
+                failed.append(name)
+        except Exception as exc:
+            print(name, type(exc).__name__)
+            failed.append(name)
+    if failed:
+        raise SystemExit("Failed channels: " + ", ".join(failed))
+
+
+if __name__ == "__main__":
+    main()

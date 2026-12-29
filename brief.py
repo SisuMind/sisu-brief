@@ -70,7 +70,9 @@ def main():
     parser.add_argument("--channel", choices=discover() + ["all"], default="all")
     parser.add_argument("--scheduled", action="store_true")
     parser.add_argument(
-        "--public", action="store_true", help="export only links and metadata"
+        "--public",
+        action="store_true",
+        help="export validated digests, links and metadata without raw excerpts",
     )
     args = parser.parse_args()
     now = datetime.now(UTC)

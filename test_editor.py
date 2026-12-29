@@ -34,3 +34,24 @@ class Editor(unittest.TestCase):
         from core.editor import parse_answer
 
         self.assertEqual(parse_answer('```json\n{"groups":[]}\n```'), [])
+
+    def test_finnish_context(self):
+        from core.editor import translation_conflict
+
+        self.assertTrue(translation_conflict("Sarvilakki museossa", "博物馆展示法案"))
+        self.assertTrue(
+            translation_conflict("Vuosi vaihtuu, rakettien aika", "火箭发射")
+        )
+        self.assertFalse(translation_conflict("Avaruusraketti", "火箭发射"))
+
+    @patch.dict("os.environ", BRIEF_MODEL="mock")
+    @patch("core.editor.generate")
+    def test_isolated_ambiguity(self, generate):
+        batch = [dict(items[0], title="Sarvilakki"), dict(items[1], title="Prices")]
+        generate.return_value = [
+            dict(ids=[n], score=75, text={"zh": {"summary": value, "analysis": "解读"}})
+            for n, value in enumerate(["法案", "物价变化"])
+        ]
+        result = edit(batch, dict(limit=3, languages=["zh"]), "")
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(len(result["stories"]), 1)

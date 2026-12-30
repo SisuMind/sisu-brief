@@ -1,0 +1,106 @@
+{
+  "Statistics Finland": {
+    "mode": "digest",
+    "url": "https://stat.fi/en",
+    "channel": "finland",
+    "reference": "https://stat.fi/en/about-us/get-to-know-statistics-finland/legislation/terms-of-use"
+  },
+  "City of Helsinki": {
+    "mode": "digest",
+    "url": "https://www.hel.fi/en/news/rss",
+    "channel": "finland",
+    "reference": "https://www.hel.fi/en/decision-making/about"
+  },
+  "引自国家统计局网站 www.stats.gov.cn": {
+    "mode": "digest",
+    "url": "https://www.stats.gov.cn/sj/zxfb/rss.xml",
+    "channel": "economy",
+    "reference": "https://www.stats.gov.cn/wzgl/202302/t20230217_1912857.html"
+  },
+  "Federal Reserve Board": {
+    "mode": "digest",
+    "url": "https://www.federalreserve.gov/feeds/press_monetary.xml",
+    "channel": "economy",
+    "reference": "https://www.federalreserve.gov/disclaimer.htm"
+  },
+  "BLS": {
+    "mode": "digest",
+    "url": "https://www.bls.gov/feed/bls_latest.rss",
+    "channel": "economy",
+    "fallback": "https://www.bls.gov/newsroom/",
+    "reference": "https://www.bls.gov/opub/copyright-information.htm"
+  },
+  "BEA": {
+    "mode": "digest",
+    "url": "https://apps.bea.gov/rss/rss.xml",
+    "channel": "economy",
+    "reference": "https://www.bea.gov/help/faq/147"
+  },
+  "ECB": {
+    "mode": "digest",
+    "url": "https://www.ecb.europa.eu/rss/press.html",
+    "channel": "economy",
+    "reference": "https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html"
+  },
+  "Kuopion kaupunki": {
+    "mode": "links",
+    "url": "https://www.kuopio.fi/feed/",
+    "channel": "kuopio",
+    "reference": "https://www.kuopio.fi/kuopionkaupunki/digitalisaatio/avoin-data/"
+  },
+  "suomi": {
+    "mode": "notice",
+    "url": "https://www.suomi.fi/news",
+    "reference": "https://www.suomi.fi/instructions-and-support/general-information/guides"
+  },
+  "kela": {
+    "mode": "notice",
+    "url": "https://www.kela.fi/main-page",
+    "reference": "https://www.kela.fi/about-this-website"
+  },
+  "traffic": {
+    "mode": "data",
+    "url": "https://tie.digitraffic.fi/api/traffic-message/v2/roadworks",
+    "reference": "https://www.digitraffic.fi/en/terms-of-service/"
+  },
+  "euro": {
+    "mode": "data",
+    "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/une_rt_m?lang=EN&geo=FI&geo=EU27_2020&unit=PC_ACT&sex=T&age=TOTAL&s_adj=SA&lastTimePeriod=5",
+    "reference": "https://ec.europa.eu/eurostat/help/copyright-notice"
+  },
+  "Yle News": {
+    "mode": "headline",
+    "url": "https://feeds.yle.fi/uutiset/v1/recent.rss?publisherIds=YLE_NEWS",
+    "reference": "https://yle.fi/a/20-10008922"
+  },
+  "Yle Tuoreimmat": {
+    "mode": "headline",
+    "url": "https://yle.fi/rss/uutiset/tuoreimmat",
+    "reference": "https://yle.fi/a/20-10008922"
+  },
+  "ECB data": {
+    "mode": "indicator",
+    "url": "https://data-api.ecb.europa.eu/service/data/EXR/D.USD+CNY.EUR.SP00.A?lastNObservations=30&format=csvdata",
+    "reference": "https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html"
+  },
+  "BLS data": {
+    "mode": "indicator",
+    "url": "https://api.bls.gov/publicAPI/v2/timeseries/data/CUUR0000SA0",
+    "reference": "https://www.bls.gov/opub/copyright-information.htm"
+  },
+  "vero": {
+    "mode": "rss_title",
+    "url": "https://www.vero.fi/api/rss/news/en",
+    "reference": "https://www.vero.fi/en/About-us/contact-us/efil/information-about-vero.fi-and-using-its-content"
+  },
+  "Migri": {
+    "mode": "directory",
+    "url": "https://migri.fi/en/rss-feeds",
+    "reference": "https://migri.fi/en/about-this-site"
+  },
+  "Studyinfo": {
+    "mode": "directory",
+    "url": "https://opintopolku.fi/konfo/en/",
+    "reference": "https://opintopolku.fi/konfo/en/"
+  }
+}

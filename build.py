@@ -10,6 +10,8 @@ from pathlib import Path
 from core.archive import archive
 from core.collector import VERSION, yle_headlines
 from core.policy import track
+from core.quality import quality
+from core.rights import directory, permits
 from core.indicators import indicators
 from core.official import official
 from core.learning import lessons
@@ -22,6 +24,17 @@ def metrics(dest):
     # BLS limits anonymous API use. Keep last good readings between builds.
     path = dest / "metrics.json"
     old = json.loads(path.read_text()) if path.exists() else {}
+    if old:
+        old["series"] = [
+            s
+            for s in old["series"]
+            if permits(
+                "ECB data" if s["name"].startswith("EUR/") else "BLS data",
+                s.get("url", ""),
+                "indicator",
+            )
+        ]
+        path.write_text(json.dumps(old))
     now = datetime.now(UTC)
     if old and now - datetime.fromisoformat(old["checked"]) < timedelta(hours=6):
         return old
@@ -92,12 +105,15 @@ def build(
         )
     if any(r["channel"] == "economy" for r in reports):
         payload["metrics"] = metrics(dest)
+    checked = 0
     if updates:
         payload["accessed"] = datetime.now(UTC).date().isoformat()
         payload["official"] = official(
             {r["channel"] for r in reports}, datetime.now(UTC)
         )
-        track(payload["official"], dest, datetime.now(UTC))
+        checked = track(payload["official"], dest, datetime.now(UTC))
+        payload["official"]["directory"] = directory()
+    quality(payload, dest, checked)
     payload["content_id"] = content_id(payload)
     version = dict(
         version=VERSION, end_utc=reports[0]["end_utc"], content_id=payload["content_id"]

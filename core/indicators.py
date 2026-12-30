@@ -1,5 +1,6 @@
 """Public, keyless time series. Never fill missing observations."""
 
+from core.rights import permits
 import csv
 import io
 import json
@@ -68,7 +69,16 @@ def load(pair):
 
 def indicators():
     with ThreadPoolExecutor(2) as pool:
-        results = list(pool.map(load, [(ECB, ecb), (BLS, bls)]))
+        results = list(
+            pool.map(
+                load,
+                [
+                    (url, parser)
+                    for url, parser in [(ECB, ecb), (BLS, bls)]
+                    if permits(parser.__name__.upper() + " data", url, "indicator")
+                ],
+            )
+        )
     return dict(
         fetched=datetime.now(UTC).isoformat(),
         series=[s for batch in results for s in batch],

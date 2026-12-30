@@ -25,6 +25,14 @@
 
 ## 来源处理
 
+v0.11.0 使用 [sources.json](sources.json) 声明来源、地址、处理方式和复核参考页。清单记录当前工程范围，不证明法律许可。增加新闻源需同步核对频道和清单。未登记来源或更换常规地址会中止发布。
+
+- digest 可用于模型、摘要归档及订阅。links 只输出来源、发布时间和链接。两种均需匹配预定频道。
+- notice 允许在线标题和正文变更检测。headline 仅在线展示 Yle 原标题。rss_title 仅对官方 RSS 标题提取日期与标签。data 是在线结构化资料。indicator 为指标缓存。directory 仅提供直达入口。
+- [Vero 使用说明](https://www.vero.fi/en/About-us/contact-us/efil/information-about-vero.fi-and-using-its-content)允许自动获取和外部展示，注意个别例外，避免暗示背书。仅从[英文新闻 RSS](https://www.vero.fi/api/rss/news/en)读取标题、日期和原始链接。禁止将标签用于个税判断。
+- [Migri](https://migri.fi/en/rss-feeds) 与 [Studyinfo](https://opintopolku.fi/konfo/en/) 暂不自动采集。扩大范围前先核对证书、授权和接口。
+
+
 | 来源 | 当前代码的处理 | 对外发布前还要核对 |
 | --- | --- | --- |
 | [芬兰统计局](https://stat.fi/en/about-us/get-to-know-statistics-finland/legislation/terms-of-use)、[赫尔辛基市](https://www.hel.fi/en/decision-making/about) | 用开放文本生成独立标题和短摘要，注明机构、原文、AI 改写及 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | 保留署名、许可和改动说明，排除第三方素材、图片和特殊声明 |

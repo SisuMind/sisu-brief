@@ -237,6 +237,14 @@ details {
 .policy-dates small {
   margin: 4px 0 0;
 }
+.notice .notice-meta {
+  color: #155d50;
+  background: #edf6f2;
+  padding: 5px 9px;
+  border-radius: 6px;
+  width: fit-content;
+  margin-top: 8px;
+}
 .notice .revision {
   color: #884308;
   font-weight: 600;

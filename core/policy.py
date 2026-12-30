@@ -52,6 +52,50 @@ def dates(blocks):
     return [list(item) for item in sorted(result, key=lambda x: (x[1], x[0]))]
 
 
+def describe(row):
+    """Classify only the headline. Never infer adoption from the calendar."""
+    title = row["title"].casefold()
+    if (
+        re.search(
+            r"\b(?:not|never|unless|if|could|might|would|withdrawn|delayed|postponed|rejected|no longer)\b",
+            title,
+        )
+        or "?" in title
+    ):
+        return
+    if re.search(r"\b(?:proposes?|proposal|proposed|draft bill)\b", title):
+        row["stage"] = "proposal"
+    elif not UNCERTAIN.search(title):
+        if re.search(r"\bparliament (?:has )?(?:approved|adopted|passed)\b", title):
+            row["stage"] = "passed"
+        elif re.search(r"\b(?:has|have) (?:entered into force|taken effect)\b", title):
+            row["stage"] = "effective"
+        elif re.search(r"\bwill (?:enter into force|take effect)\b", title) and dates(
+            [title]
+        ):
+            row["stage"] = "scheduled"
+    groups = {
+        "students": r"students?",
+        "employers": r"employers?",
+        "pensioners": r"pensioners?",
+        "families": r"families with children",
+        "developers": r"software developers",
+        "taxpayers": r"taxpayers?",
+        "entrepreneurs": r"entrepreneurs?",
+        "unemployed": r"unemployed (?:persons|people|jobseekers)",
+    }
+    people = [
+        name
+        for name, pattern in groups.items()
+        if re.search(
+            r"\b(?:for|affects?|applies to|aimed at) (?:all )?(?:" + pattern + r")\b",
+            title,
+        )
+    ]
+    if people:
+        row["audience"] = people
+
+
 def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
 
@@ -69,6 +113,7 @@ def inspect_notice(row, raw, old, today):
     ]
     if len(blocks) < 2 or blocks[0].casefold() != row["title"].casefold():
         raise ValueError("unconfirmed article")
+    describe(row)
     marks = dates(blocks)
     token = digest("\n".join(blocks))
     state = dict(token=token, marks=digest(json.dumps(marks)), seen=today)
@@ -95,6 +140,12 @@ def track(info, dest, now):
         for row in info.get(source) or []:
             key = digest(row["url"])
             try:
+                if source == "vero":
+                    describe(row)
+                    marks = dates([row["title"]])
+                    if marks:
+                        row["dates"] = marks
+                    continue
                 result[key] = inspect_notice(
                     row, fetch(row["url"]), state.get(key), now.date().isoformat()
                 )
@@ -103,8 +154,9 @@ def track(info, dest, now):
         return result
 
     with ThreadPoolExecutor(2) as pool:
-        results = list(pool.map(scan, ("kela", "suomi")))
+        results = list(pool.map(scan, ("kela", "suomi", "vero")))
     for batch in results:
         state.update(batch)
     print("Notices checked", sum(map(len, results)))
     path.write_text(json.dumps(state))
+    return sum(map(len, results))

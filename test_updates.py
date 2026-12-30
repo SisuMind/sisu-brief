@@ -10,6 +10,7 @@ import yaml
 
 from brief import channel, publish
 from build import metrics
+from core.indicators import ECB
 from core.archive import archive
 from core.collector import collect, yle_headlines
 from core.editor import edit, validate
@@ -195,11 +196,13 @@ class Updates(unittest.TestCase):
     def test_metrics_refresh(self, indicators):
         with tempfile.TemporaryDirectory() as tmp:
             indicators.return_value = dict(
-                fetched=NOW.isoformat(), series=[dict(name="ECB")]
+                fetched=NOW.isoformat(), series=[dict(name="EUR/USD", url=ECB)]
             )
             data = metrics(Path(tmp))
             self.assertEqual(metrics(Path(tmp)), data)
             indicators.assert_called_once()
+            with patch("build.permits", return_value=False):
+                self.assertEqual(metrics(Path(tmp))["series"], [])
             (Path(tmp) / "metrics.json").write_text(
                 json.dumps(dict(data, checked="2020-01-01T00:00:00Z"))
             )

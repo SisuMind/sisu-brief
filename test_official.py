@@ -77,7 +77,9 @@ class OfficialTests(unittest.TestCase):
 
     @patch("core.official.fetch", side_effect=OSError("unavailable"))
     def test_isolated(self, fetch):
-        self.assertEqual(official(["finland"], NOW), {"kela": None, "suomi": None})
+        self.assertEqual(
+            official(["finland"], NOW), {"kela": None, "suomi": None, "vero": None}
+        )
         payload = dict(reports=[], official=dict(kela=None))
         old = content_id(payload)
         payload["accessed"] = "tomorrow"

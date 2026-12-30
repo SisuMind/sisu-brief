@@ -224,13 +224,30 @@ function officialPanels(parent, reports) {
       [
         { source: "Kela", url: "https://www.kela.fi/news-archive-kela" },
         { source: "Suomi.fi", url: "https://www.suomi.fi/news" },
-        license,
+        {
+          source: t("Vero 税务", "Vero tax news", "Verohallinto"),
+          url: "https://www.vero.fi/en/About-us/newsroom/news/",
+        },
+        ...Object.entries(info.directory || {}).map(([key, url]) => ({
+          source:
+            key === "Migri"
+              ? t("Migri 移民公告", "Migri feeds", "Migri-syötteet")
+              : t(
+                  "Studyinfo 升学申请",
+                  "Studyinfo applications",
+                  "Opintopolku",
+                ),
+          url,
+        })),
+        { ...license, source: "Suomi.fi · CC BY 4.0" },
       ],
     );
     const seen = new Set();
-    for (const n of [...(info.kela || []), ...(info.suomi || [])].sort((a, b) =>
-      b.date.localeCompare(a.date),
-    )) {
+    for (const n of [
+      ...(info.kela || []),
+      ...(info.suomi || []),
+      ...(info.vero || []),
+    ].sort((a, b) => b.date.localeCompare(a.date))) {
       const key = n.source + n.title;
       const row = el(box, "div", null, "notice");
       row.dataset.expiry = stamp + 86400000;
@@ -239,7 +256,11 @@ function officialPanels(parent, reports) {
         "small",
         n.date +
           " · " +
-          (n.source === "suomi" ? "Suomi.fi · CC BY 4.0" : "Kela") +
+          {
+            suomi: "Suomi.fi · CC BY 4.0",
+            kela: "Kela",
+            vero: "Vero · Finnish Tax Administration",
+          }[n.source] +
           (seen.has(key)
             ? t(
                 " · 同名早期公告",
@@ -250,6 +271,43 @@ function officialPanels(parent, reports) {
       );
       seen.add(key);
       links(row, [{ url: n.url, source: n.title }]);
+      const stages = {
+        proposal: t("提案", "Proposal", "Ehdotus"),
+        passed: t("议会已通过", "Passed by Parliament", "Eduskunta hyväksynyt"),
+        scheduled: t("公告称将生效", "Scheduled", "Tulossa voimaan"),
+        effective: t(
+          "公告称已生效",
+          "In force at publication",
+          "Voimassa julkaistaessa",
+        ),
+      };
+      const groups = {
+        students: t("学生", "Students", "Opiskelijat"),
+        employers: t("雇主", "Employers", "Työnantajat"),
+        pensioners: t("退休人员", "Pensioners", "Eläkeläiset"),
+        families: t("有子女的家庭", "Families with children", "Lapsiperheet"),
+        developers: t(
+          "软件开发者",
+          "Software developers",
+          "Ohjelmistokehittäjät",
+        ),
+        taxpayers: t("纳税人", "Taxpayers", "Veronmaksajat"),
+        entrepreneurs: t("创业者", "Entrepreneurs", "Yrittäjät"),
+        unemployed: t("失业人员", "Unemployed people", "Työttömät"),
+      };
+      if (n.stage || n.audience)
+        el(
+          row,
+          "small",
+          [
+            t("按公告标题识别", "From headline", "Otsikosta"),
+            stages[n.stage],
+            ...(n.audience || []).map((k) => groups[k]),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          "notice-meta",
+        );
       if (n.change)
         el(
           row,
@@ -600,7 +658,14 @@ function render() {
   el(panel, "h3", t("订阅源状态", "Source health", "Lähteiden tila"));
   for (const h of reports.flatMap((r) => r.health)) {
     const row = el(panel, "div", null, "row");
-    el(row, "span", h.source);
+    if (h.fallback)
+      links(row, [
+        {
+          source: h.source + t(" 官方新闻", " newsroom", " tiedotteet"),
+          url: h.fallback,
+        },
+      ]);
+    else el(row, "span", h.source);
     el(
       row,
       "small",
@@ -608,9 +673,18 @@ function render() {
         ? "✓  " + h.recent
         : h.status === "stale"
           ? t("久未更新", "Stale", "Vanhentunut")
-          : t("暂不可用", "Unavailable", "Ei saatavilla"),
+          : ["blocked", "cooldown"].includes(h.status)
+            ? t("RSS 受限", "RSS limited", "RSS rajoitettu")
+            : t("暂不可用", "Unavailable", "Ei saatavilla"),
     );
   }
+  if (data.official)
+    links(el(panel, "div", null, "sources"), [
+      {
+        source: t("本次采集报告", "Quality report", "Laaturaportti"),
+        url: new URL("./quality.json", location.href).href,
+      },
+    ]);
 }
 document.addEventListener("click", (event) => {
   const menu = document.querySelector(".subscriptions[open]");

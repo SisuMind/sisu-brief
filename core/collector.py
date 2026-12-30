@@ -14,9 +14,10 @@ from zoneinfo import ZoneInfo
 import feedparser
 
 from core import statfin
+from core.rights import RULES, permits
 
 BEIJING = ZoneInfo("Asia/Shanghai")
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 LIMIT = 12 * 1024 * 1024
 
 
@@ -134,6 +135,18 @@ def collect(pair, end, *, headlines=False):
             status="stale" if end - latest > timedelta(days=60) else "ok",
         )
     except Exception as exc:
+        if (
+            name == "BLS"
+            and permits(name, url, "digest", "links")
+            and getattr(exc, "code", None) in (403, 429)
+        ):
+            health.update(
+                status="blocked",
+                retry_utc=(end + timedelta(days=1)).isoformat(),
+                fallback=RULES[name]["fallback"],
+            )
+        if name == "BLS" and permits(name, url, "digest", "links"):
+            health["fallback"] = RULES[name]["fallback"]
         health["error"] = str(exc)[:200]
         return health, []
     return health, rows
@@ -151,7 +164,8 @@ def yle_headlines(end):
     links = {}
     with ThreadPoolExecutor(2) as pool:
         for health, rows in pool.map(
-            lambda pair: collect(pair, end, headlines=True), feeds
+            lambda pair: collect(pair, end, headlines=True),
+            [pair for pair in feeds if permits(*pair, "headline")],
         ):
             if health["status"] != "ok":
                 print("::warning::Headlines unavailable", health["source"])

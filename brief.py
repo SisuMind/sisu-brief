@@ -6,12 +6,13 @@ import json
 import os
 import subprocess
 from functools import cache
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import yaml
 
 from core.collector import run
+from core.rights import RULES, feed_modes
 from core.archive import key, local_day, read_archive, recent
 from core.editor import edit, validate
 
@@ -40,7 +41,7 @@ def start_model():
 
 def fingerprint(item):
     data = [
-        "quality-v3",
+        "quality-v4",
         item["title"],
         item.get("excerpt", ""),
         item["published_utc"],
@@ -49,7 +50,7 @@ def fingerprint(item):
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
-def channel(name, end, enrich=None, history=None):
+def channel(name, end, enrich=None, history=None, retry=None):
     if name not in discover():
         raise ValueError("unknown channel")
     folder = CHANNELS / name
@@ -58,8 +59,22 @@ def channel(name, end, enrich=None, history=None):
     if not sources or not all(url.startswith("https://") for url in sources.values()):
         raise ValueError("expected HTTPS feed URLs")
     prompt = (folder / "prompt.md").read_text(encoding="utf8")
-    result = run(sources, end)
-    allowed = [] if config.get("links_only") else list(sources)
+    allowed = feed_modes(name, sources)
+    if config.get("links_only"):
+        allowed = []
+    backoff = retry and "BLS" in sources and end < retry <= end + timedelta(days=1)
+    result = run({k: v for k, v in sources.items() if not backoff or k != "BLS"}, end)
+    if backoff:
+        result["health"].append(
+            dict(
+                source="BLS",
+                status="cooldown",
+                retry_utc=retry.isoformat(),
+                fallback=RULES["BLS"]["fallback"],
+                recent=0,
+                invalid=0,
+            )
+        )
     result.update(
         channel=name,
         title=config["title"],
@@ -89,6 +104,9 @@ def channel(name, end, enrich=None, history=None):
     pending = []
     for item in result["items"]:
         url = key(item)
+        if not all(ref["source"] in allowed for ref in item["references"]):
+            stories.pop(url, None)
+            continue
         record = corrections.get(item["references"][0]["url"])
         if record:
             checked = validate(
@@ -105,6 +123,35 @@ def channel(name, end, enrich=None, history=None):
             start_model()
         batch = pending[: min(config["limit"], 6)]
         digest = enrich(batch, config, prompt)
+        if digest["status"] != "disabled":
+            stats = dict(
+                attempted=len(batch),
+                accepted=len(digest["stories"]),
+                reasons=digest.get("reasons", {}),
+            )
+            result["generation"] = stats
+            # One bounded, isolated rewrite per channel. Reuse every validator.
+            if (
+                enrich is edit
+                and stats["reasons"]
+                and "model or batch error" not in stats["reasons"]
+            ):
+                accepted = {key(s) for s in digest["stories"]}
+                failed = next((i for i in batch if key(i) not in accepted), None)
+                if failed:
+                    rewrite = edit(
+                        [failed],
+                        config,
+                        prompt
+                        + "\n重新拟写更短的标题，摘要只补充原文明确的一点。不要照抄原句。若数字和比较期无法核对，所有语言均省略该组数字。",
+                    )
+                    stats["retried"] = 1
+                    if rewrite["stories"]:
+                        digest["stories"].extend(rewrite["stories"])
+                        stats["accepted"] += 1
+                        digest["status"] = (
+                            "ready" if stats["accepted"] == len(batch) else "partial"
+                        )
         fingerprints = {key(i): fingerprint(i) for i in batch}
         for story in digest["stories"]:
             url = key(story)
@@ -157,11 +204,20 @@ def main():
     args = parser.parse_args()
     end = datetime.now(UTC).replace(microsecond=0)
     history = read_archive(ROOT / "output/site") if args.scheduled else {}
+    retry = None
+    state = ROOT / "output/site/quality.json"
+    if args.scheduled and state.exists():
+        try:
+            retry = datetime.fromisoformat(
+                json.loads(state.read_text())["bls_retry_utc"]
+            ).astimezone(UTC)
+        except (TypeError, ValueError, KeyError):
+            pass
     failed = []
     healthy = False
     for name in discover() if args.channel == "all" else [args.channel]:
         try:
-            result = channel(name, end, edit, history)
+            result = channel(name, end, edit, history, retry)
             print("Summary", (result["ai"] or {}).get("status", "empty"))
             publish(
                 result,

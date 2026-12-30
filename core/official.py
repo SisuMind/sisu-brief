@@ -1,14 +1,18 @@
 """Online-only official links and structured data. No model input or syndication."""
 
 import json
+import feedparser
+from urllib.parse import urlsplit
+from core.rights import permits
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from core.collector import clean, fetch
+from core.collector import clean, fetch, timestamp
 
 URLS = {
+    "vero": "https://www.vero.fi/api/rss/news/en",
     "suomi": "https://www.suomi.fi/news",
     "kela": "https://www.kela.fi/main-page",
     "traffic": "https://tie.digitraffic.fi/api/traffic-message/v2/roadworks",
@@ -48,6 +52,42 @@ def notices(raw, now, source):
                 url="https://" + domain + slug,
             )
     return sorted(rows.values(), key=lambda r: r["date"], reverse=True)[:3]
+
+
+def tax_notices(raw, now):
+    feed = feedparser.parse(raw)
+    if not feed.version or not feed.entries:
+        raise ValueError("empty tax feed")
+    rows = {}
+    for entry in feed.entries:
+        try:
+            published = timestamp(entry, URLS["vero"])
+            url = entry.get("link", "")
+            parts = urlsplit(url)
+            title = clean(entry.get("title", ""))
+            if (
+                parts.scheme != "https"
+                or parts.netloc != "www.vero.fi"
+                or "\\" in url
+                or not parts.path.lower().startswith("/en/about-us/newsroom/")
+            ):
+                continue
+            day = published.astimezone(HELSINKI).date()
+            if (
+                published <= now
+                and (now.astimezone(HELSINKI).date() - day).days < 30
+                and 5 <= len(title) <= 240
+            ):
+                rows[url] = dict(
+                    source="vero",
+                    title=title,
+                    url=url,
+                    date=day.isoformat(),
+                    published_utc=published.isoformat(),
+                )
+        except (ValueError, TypeError, OverflowError):
+            continue
+    return sorted(rows.values(), key=lambda x: x["published_utc"], reverse=True)[:3]
 
 
 def comparison(raw, now):
@@ -129,12 +169,23 @@ def works(raw, now):
 
 
 def official(channels, now):
-    groups = {"finland": ["kela", "suomi"], "economy": ["euro"], "kuopio": ["traffic"]}
+    groups = {
+        "finland": ["kela", "suomi", "vero"],
+        "economy": ["euro"],
+        "kuopio": ["traffic"],
+    }
 
     def load(source):
         try:
+            mode = {"kela": "notice", "suomi": "notice", "vero": "rss_title"}.get(
+                source, "data"
+            )
+            if not permits(source, URLS[source], mode):
+                raise ValueError("unreviewed online source")
             raw = fetch(URLS[source])
-            if source in ("kela", "suomi"):
+            if source == "vero":
+                result = tax_notices(raw, now)
+            elif source in ("kela", "suomi"):
                 result = notices(raw, now, source)
             else:
                 result = (works if source == "traffic" else comparison)(raw, now)

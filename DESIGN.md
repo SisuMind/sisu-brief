@@ -26,7 +26,7 @@
 
 | 环节 | 维护入口 | 关键约束 |
 | --- | --- | --- |
-| 定时与发布 | [.github/workflows/daily.yml](.github/workflows/daily.yml) | 定时发布开关默认关闭。仅完整主分支构建部署 |
+| 定时与发布 | [.github/workflows/daily.yml](.github/workflows/daily.yml) | 仅主仓库启用，BRIEF_PUBLISH=false 暂停。仅完整主分支构建部署 |
 | 采集和去重 | [channels](channels)、[core/collector.py](core/collector.py)、[core/statfin.py](core/statfin.py) | 保留原始发布时刻和真实直链。全部来源失效时停止发布 |
 | 标题与摘要 | [brief.py](brief.py)、[core/editor.py](core/editor.py) | 按需启动本地模型，复用输入未变的摘要。改变校验规则时评估是否更新输入指纹版本 |
 | 构建与归档 | [build.py](build.py)、[core/archive.py](core/archive.py)、[core/subscriptions.py](core/subscriptions.py) | 只发布公开输出，保留最近 90 个有记录的日期。经济指标单独缓存 6 小时 |

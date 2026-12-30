@@ -247,4 +247,8 @@ class Updates(unittest.TestCase):
         self.assertIn(
             "github.event.schedule == '7 23 * * *'", config["jobs"]["email"]["if"]
         )
-        self.assertIn("vars.BRIEF_PUBLISH == 'true'", config["jobs"]["deploy"]["if"])
+        self.assertIn(
+            "github.repository == 'SisuMind/sisu-brief'",
+            config["jobs"]["website"]["if"],
+        )
+        self.assertIn("vars.BRIEF_PUBLISH != 'false'", config["jobs"]["deploy"]["if"])

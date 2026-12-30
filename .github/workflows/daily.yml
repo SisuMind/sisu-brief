@@ -19,8 +19,8 @@ permissions:
 jobs:
   website:
     if: >-
-      github.event.repository.private == false &&
-      (github.event_name != 'schedule' || vars.BRIEF_PUBLISH == 'true')
+      github.repository == 'SisuMind/sisu-brief' && github.event.repository.private == false &&
+      (github.event_name != 'schedule' || vars.BRIEF_PUBLISH != 'false')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -66,14 +66,14 @@ jobs:
           DISABLE_YLE: ${{ vars.DISABLE_YLE }}
       - uses: actions/upload-pages-artifact@v4
         if: >-
-          vars.BRIEF_PUBLISH == 'true' && github.event.repository.has_pages &&
+          vars.BRIEF_PUBLISH != 'false' && github.event.repository.has_pages &&
           (inputs.channel == 'all' || !inputs.channel) && github.ref == 'refs/heads/main'
         with:
           path: output/site
           retention-days: 1
       - uses: actions/upload-artifact@v6
         if: >-
-          github.event_name == 'workflow_dispatch' && vars.BRIEF_PUBLISH == 'true'
+          github.event_name == 'workflow_dispatch' && vars.BRIEF_PUBLISH != 'false'
         with:
           name: website-${{ github.run_attempt }}
           path: output/site/
@@ -89,7 +89,7 @@ jobs:
   deploy:
     needs: website
     if: >-
-      vars.BRIEF_PUBLISH == 'true' && github.event.repository.has_pages &&
+      vars.BRIEF_PUBLISH != 'false' && github.event.repository.has_pages &&
       (inputs.channel == 'all' || !inputs.channel) && github.ref == 'refs/heads/main'
     permissions:
       pages: write

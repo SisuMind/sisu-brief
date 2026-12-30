@@ -4,7 +4,7 @@ SisuMind 的多语种静态简报。首页聚合最近 24 小时的内容，按�
 
 [产品定位与设计](DESIGN.md) · [更新交互与维护检查](DESIGN.md#更新如何交给读者决定)
 
-**发布前请阅读 [来源政策和发布核查](PUBLISHING.md)。** 本分支默认关闭定时构建和发布。现有线上版本只有在发布新版本后才会改变。
+**发布前请阅读 [来源政策和发布核查](PUBLISHING.md)。** 工作流限定在公开仓库 SisuMind/sisu-brief 中。
 
 | 频道 | 来源和处理 | 简报语言 |
 | --- | --- | --- |
@@ -40,7 +40,7 @@ python build.py
 
 [Actions 工作流](.github/workflows/daily.yml) 在每小时第 7 分钟排程，计划每天 24 次。页面显示实际检查时间。在线页面会检查轻量的 version.json，内容变动时弹出提示。读者可选择「立即更新」或「稍后再看」，稍后可通过顶部按钮手动刷新。仅检查时间变化不会弹窗。手动运行可选单一频道或 all。只有 main 的完整构建可以部署到 Pages。
 
-上线条件确认后，在公开仓库将 Pages 来源设为 GitHub Actions，并在 Actions 仓库变量中设置 BRIEF_PUBLISH=true。删除这个变量会阻止后续定时运行和部署，已经上线的站点仍可访问。DISABLE_AI=true 停止生成新摘要，已经通过校验的缓存仍然保留。关闭 AI 后如需撤稿，还要处理归档。
+Pages 使用 GitHub Actions。主仓库默认启用发布，将 Actions 仓库变量 BRIEF_PUBLISH 设为 false 可暂停后续定时运行和部署。删除该变量后恢复。已经上线的站点仍可访问。DISABLE_AI=true 停止生成新摘要，已经通过校验的缓存仍然保留。关闭 AI 后如需撤稿，还要处理归档。
 
 - 单个标准 Ubuntu 构建按需启动一次 Ollama 容器。没有新增待处理条目时不拉模型。无需长驻服务器、数据库或付费模型密钥。工作流对私有仓库跳过运行，定时构件保留 1 天。
 - [公开仓库的标准运行器免费](https://docs.github.com/en/billing/concepts/product-billing/github-actions)，仍须遵守[资源和用途条款](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features)、[Pages 限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)及账号存储预算。请监测流量和使用量。这里的零服务器成本不包括域名和内容授权。

@@ -10,6 +10,7 @@ from pathlib import Path
 from core.archive import archive
 from core.collector import yle_headlines
 from core.indicators import indicators
+from core.official import official
 from core.learning import lessons
 from core.subscriptions import rss
 
@@ -56,11 +57,22 @@ def content_id(payload):
     readings = {
         s["name"]: s["points"] for s in payload.get("metrics", {}).get("series", [])
     }
-    content = [channels, payload.get("headlines", []), readings]
+    content = [
+        channels,
+        payload.get("headlines", []),
+        readings,
+        {k: v for k, v in payload.get("official", {}).items() if v},
+    ]
     return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
 
 
-def build(src=ROOT / "output/public", dest=ROOT / "output/site", *, headlines=False):
+def build(
+    src=ROOT / "output/public",
+    dest=ROOT / "output/site",
+    *,
+    headlines=False,
+    updates=False,
+):
     dest.mkdir(parents=True, exist_ok=True)
     reports = []
     for path in sorted(src.glob("*/brief.json")):
@@ -79,6 +91,11 @@ def build(src=ROOT / "output/public", dest=ROOT / "output/site", *, headlines=Fa
         )
     if any(r["channel"] == "economy" for r in reports):
         payload["metrics"] = metrics(dest)
+    if updates:
+        payload["accessed"] = datetime.now(UTC).date().isoformat()
+        payload["official"] = official(
+            {r["channel"] for r in reports}, datetime.now(UTC)
+        )
     payload["content_id"] = content_id(payload)
     version = dict(end_utc=reports[0]["end_utc"], content_id=payload["content_id"])
     (dest / "version.json").write_text(json.dumps(version))
@@ -104,11 +121,15 @@ def build(src=ROOT / "output/public", dest=ROOT / "output/site", *, headlines=Fa
             template = page.replace(
                 "<title>", '<meta name="sisu-offline" content="1"><title>'
             )
-            data = {k: v for k, v in payload.items() if k != "headlines"}
+            data = {
+                k: v
+                for k, v in payload.items()
+                if k not in ("headlines", "official", "accessed")
+            }
         content = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
         (dest / filename).write_text(template.replace("/*ISSUE*/", content))
     return payload
 
 
 if __name__ == "__main__":
-    build(headlines=os.getenv("DISABLE_YLE") != "true")
+    build(updates=True, headlines=os.getenv("DISABLE_YLE") != "true")

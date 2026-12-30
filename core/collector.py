@@ -1,5 +1,6 @@
 """SisuMind sisu-brief v0.9.0"""
 
+import gzip
 import html
 import io
 import re
@@ -20,12 +21,21 @@ LIMIT = 12 * 1024 * 1024
 
 def fetch(url):
     req = Request(url, headers={"User-Agent": "SisuMind-SisuBrief/0.9.0"})
+    traffic = urlsplit(url).hostname == "tie.digitraffic.fi"
+    if traffic:
+        req.add_header("Digitraffic-User", "SisuMind/SisuBrief 1.0")
+        req.add_header("Accept-Encoding", "gzip")
     for attempt in range(2):
         try:
             with urlopen(req, timeout=18) as r:
                 data = r.read(LIMIT + 1)
                 if len(data) > LIMIT:
                     raise ValueError("feed exceeds 12 MiB")
+                if traffic and data.startswith(b"\x1f\x8b"):
+                    with gzip.GzipFile(fileobj=io.BytesIO(data)) as stream:
+                        data = stream.read(LIMIT + 1)
+                    if len(data) > LIMIT:
+                        raise ValueError("expanded feed exceeds 12 MiB")
                 return data
         except OSError as exc:
             if attempt or getattr(exc, "code", 500) < 500:

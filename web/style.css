@@ -208,6 +208,28 @@ details {
   margin-bottom: 15px;
   overflow-wrap: anywhere;
 }
+.official h2 {
+  font-size: 1.15rem;
+  margin: 0;
+}
+.official p,
+.notice small {
+  color: #52675e;
+  font-size: 0.9rem;
+}
+.notice {
+  border-top: 1px solid #dce4dc;
+  margin-top: 14px;
+  padding-top: 12px;
+}
+.notice small {
+  display: block;
+  margin-bottom: 4px;
+}
+.notice a {
+  color: #155d50;
+  text-underline-offset: 3px;
+}
 #news > :first-child {
   border-top: 4px solid #217965;
 }

@@ -193,6 +193,152 @@ function connectionStatus() {
   $("install").textContent = t("安装简报", "Install app", "Asenna sovellus");
 }
 
+function officialPanels(parent, reports) {
+  const info = data.official;
+  if (!info) return;
+  const has = (c) => reports.some((r) => r.channel === c);
+  const license = {
+    url: "https://creativecommons.org/licenses/by/4.0/",
+    source: "CC BY 4.0",
+  };
+  function panel(title, description, refs) {
+    const box = el(parent, "section", null, "panel official");
+    el(box, "h2", title);
+    el(box, "p", description);
+    links(el(box, "div", null, "sources"), refs);
+    return box;
+  }
+  const stamp = Date.parse(data.reports[0].end_utc);
+  if (has("finland")) {
+    const box = panel(
+      t(
+        "芬兰公共服务 · 近 30 天",
+        "Public services · Last 30 days",
+        "Julkiset palvelut · 30 päivää",
+      ),
+      t(
+        "英文公告按发布日期排列。办理业务前请核对原文最新版本。",
+        "English notices by publication date. Check the current instructions before applying.",
+        "Englanninkieliset tiedotteet julkaisupäivän mukaan. Tarkista ajantasaiset ohjeet alkuperäislähteestä.",
+      ),
+      [
+        { source: "Kela", url: "https://www.kela.fi/news-archive-kela" },
+        { source: "Suomi.fi", url: "https://www.suomi.fi/news" },
+        license,
+      ],
+    );
+    const seen = new Set();
+    for (const n of [...(info.kela || []), ...(info.suomi || [])].sort((a, b) =>
+      b.date.localeCompare(a.date),
+    )) {
+      const key = n.source + n.title;
+      const row = el(box, "div", null, "notice");
+      row.dataset.expiry = stamp + 86400000;
+      el(
+        row,
+        "small",
+        n.date +
+          " · " +
+          (n.source === "suomi" ? "Suomi.fi · CC BY 4.0" : "Kela") +
+          (seen.has(key)
+            ? t(
+                " · 同名早期公告",
+                " · Earlier notice with same title",
+                " · Aiempi samanniminen tiedote",
+              )
+            : ""),
+      );
+      seen.add(key);
+      links(row, [{ url: n.url, source: n.title }]);
+    }
+  }
+  if (has("kuopio")) {
+    const box = panel(
+      t("库奥皮奥 · 道路施工", "Kuopio · Roadworks", "Kuopio · Tietyöt"),
+      t(
+        "按市镇和施工期筛选，时间为芬兰当地时间。出发前请查实时路况。",
+        "Filtered by municipality and schedule. Finnish time. Check live conditions before travel.",
+        "Rajattu kunnan ja aikataulun mukaan. Suomen aika. Tarkista liikennetilanne ennen matkaa.",
+      ),
+      [
+        {
+          source: t("实时路况", "Live map", "Liikennetilanne"),
+          url: "https://liikennetilanne.fintraffic.fi/",
+        },
+        {
+          source: "© Fintraffic / digitraffic.fi",
+          url: "https://tie.digitraffic.fi/api/traffic-message/v2/roadworks",
+        },
+        {
+          source: t("使用条款", "Terms", "Käyttöehdot"),
+          url: "https://www.digitraffic.fi/en/terms-of-service/",
+        },
+        license,
+      ],
+    );
+    const format = (d) =>
+      new Date(d).toLocaleString(lang, {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Europe/Helsinki",
+      });
+    for (const r of info.traffic || []) {
+      const row = el(box, "div", null, "notice");
+      row.dataset.expiry = Math.min(stamp + 10800000, Date.parse(r.end));
+      el(row, "small", format(r.start) + " – " + format(r.end));
+      el(row, "div", r.place);
+    }
+  }
+  if (has("economy")) {
+    const box = panel(
+      t(
+        "失业率 · 芬兰与欧盟",
+        "Unemployment · Finland and EU",
+        "Työttömyysaste · Suomi ja EU",
+      ),
+      t(
+        "采用同月季调数据。Sisu Brief 选编，Eurostat 不对改编负责。",
+        "Seasonally adjusted, same month. Selection by Sisu Brief. Eurostat is not responsible for the adaptation.",
+        "Saman kuukauden kausitasoitetut luvut. Koonti Sisu Brief. Eurostat ei vastaa muokkauksesta.",
+      ),
+      [
+        {
+          source: "Eurostat · une_rt_m · " + data.accessed,
+          url: "https://ec.europa.eu/eurostat/databrowser/view/une_rt_m/default/table?lang=en",
+        },
+        license,
+      ],
+    );
+    const r = info.euro;
+    if (r)
+      el(
+        box,
+        "div",
+        r.month +
+          " · " +
+          t("芬兰", "Finland", "Suomi") +
+          " " +
+          r.fi +
+          "% · " +
+          t("欧盟", "EU", "EU") +
+          " " +
+          r.eu +
+          "%",
+        "notice",
+      );
+  }
+  expireNotices();
+}
+function expireNotices() {
+  for (const row of document.querySelectorAll("[data-expiry]"))
+    row.hidden =
+      !navigator.onLine || !(Number(row.dataset.expiry) > Date.now());
+}
+setInterval(expireNotices, 30000);
+for (const event of ["online", "offline", "pageshow", "focus"])
+  window.addEventListener(event, expireNotices);
+document.addEventListener("visibilitychange", expireNotices);
+
 function render() {
   library();
   const browsing = !!(query || savedOnly || day);
@@ -390,6 +536,7 @@ function render() {
     );
     return;
   }
+  if (!minimum) officialPanels(news, reports);
   const side = $("side");
   if (data.headlines?.length && reports.some((r) => r.channel === "finland")) {
     const box = el(side, "details", null, "headlines");

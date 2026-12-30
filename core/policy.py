@@ -6,6 +6,7 @@ import re
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor
 from core.collector import clean, fetch
+from core.events import record, reviewed
 
 DATE = r"(\d{1,2} [A-Za-z]+ \d{4})\b"
 EVENT = re.compile(
@@ -129,11 +130,13 @@ def inspect_notice(row, raw, old, today):
     return state
 
 
-def track(info, dest, now):
+def track(info, dest, now, *, events=False):
     path = dest / "policy.json"
     previous = json.loads(path.read_text()) if path.exists() else {}
     cutoff = (now.date() - timedelta(days=30)).isoformat()
     state = {k: v for k, v in previous.items() if v["seen"] > cutoff}
+
+    pages = {}
 
     def scan(source):
         result = {}
@@ -145,10 +148,16 @@ def track(info, dest, now):
                     marks = dates([row["title"]])
                     if marks:
                         row["dates"] = marks
-                    continue
-                result[key] = inspect_notice(
-                    row, fetch(row["url"]), state.get(key), now.date().isoformat()
-                )
+                    result[key] = dict(
+                        token=digest(row["title"]), seen=now.date().isoformat()
+                    )
+                else:
+                    raw = fetch(row["url"])
+                    pages[row["url"]] = raw
+                    result[key] = inspect_notice(
+                        row, raw, state.get(key), now.date().isoformat()
+                    )
+                record(row, result[key], state.get(key), now)
             except Exception as exc:
                 print("Notice check skipped", source, type(exc).__name__)
         return result
@@ -157,6 +166,10 @@ def track(info, dest, now):
         results = list(pool.map(scan, ("kela", "suomi", "vero")))
     for batch in results:
         state.update(batch)
-    print("Notices checked", sum(map(len, results)))
+    if events:
+        reviewed(
+            info, state, now, lambda url: pages[url] if url in pages else fetch(url)
+        )
+    print("Notices checked", sum(map(len, results[:2])))
     path.write_text(json.dumps(state))
-    return sum(map(len, results))
+    return sum(map(len, results[:2]))

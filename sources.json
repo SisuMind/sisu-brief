@@ -102,5 +102,25 @@
     "mode": "directory",
     "url": "https://opintopolku.fi/konfo/en/",
     "reference": "https://opintopolku.fi/konfo/en/"
+  },
+  "vero_card": {
+    "mode": "event_fact",
+    "url": "https://www.vero.fi/en/individuals/tax-cards-and-tax-returns/tax_card/tax-card-at-the-turn-of-the-year/",
+    "reference": "https://www.vero.fi/en/About-us/contact-us/efil/information-about-vero.fi-and-using-its-content"
+  },
+  "kela_card": {
+    "mode": "event_fact",
+    "url": "https://www.kela.fi/news/taxation-of-kela-benefits-in-2027-request-a-new-tax-card-if-necessary",
+    "reference": "https://www.kela.fi/about-this-website"
+  },
+  "kela_bill": {
+    "mode": "event_fact",
+    "url": "https://www.kela.fi/news/changes-to-kela-benefits-in-2027",
+    "reference": "https://www.kela.fi/about-this-website"
+  },
+  "kela_vote": {
+    "mode": "event_fact",
+    "url": "https://www.kela.fi/news/changes-to-kela-benefits-in-2027-1",
+    "reference": "https://www.kela.fi/about-this-website"
   }
 }

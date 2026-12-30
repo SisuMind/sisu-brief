@@ -61,6 +61,7 @@ def quality(payload, dest, checked):
             for k, v in info.items()
             if k != "directory"
         },
+        event_checks={e["event"]: e["check"] for e in info.get("events", [])},
         checked_notices=checked,
         headlines=len(payload.get("headlines", [])),
         bls_retry_utc=next(

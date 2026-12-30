@@ -32,7 +32,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest -v
-      - run: node --check web/app.js && node --check web/preferences.js && node --check web/sw.js && node --test test_preferences.cjs
+      - run: node --check web/app.js && node --check web/preferences.js && node --check web/events.js && node --check web/sw.js && node --test test_preferences.cjs test_events.cjs
       - name: Restore published summaries and indicator cache
         run: |
           set -eu

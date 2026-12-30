@@ -17,7 +17,7 @@ from core import statfin
 from core.rights import RULES, permits
 
 BEIJING = ZoneInfo("Asia/Shanghai")
-VERSION = "0.13.0"
+VERSION = "0.14.0"
 LIMIT = 12 * 1024 * 1024
 
 

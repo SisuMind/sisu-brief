@@ -140,10 +140,18 @@ function followBadge(parent, item) {
 function matchesView(item, view) {
   const match = Reading.classify(item, profile);
   if (match.hidden) return false;
-  if (view === "following") return Boolean(match.keyword || match.topic);
+  if (view === "following")
+    return Boolean(
+      match.keyword ||
+      match.topic ||
+      (item.tracking && Watches.has(item.tracking)),
+    );
   if (view === "life")
     return Boolean(
-      item.source || item.place || match.tags.some((k) => k !== "economy"),
+      item.event ||
+      item.source ||
+      item.place ||
+      match.tags.some((k) => k !== "economy"),
     );
   return true;
 }
@@ -327,6 +335,28 @@ function settingsPage() {
         "Palauta tallentamalla.",
       );
     };
+  let clearWatches = false;
+  if (Watches.size()) {
+    const reset = el(
+      backup,
+      "button",
+      t("清除事件追踪", "Clear event tracking", "Tyhjennä seuranta") +
+        " · " +
+        Watches.size(),
+      "clear-watches",
+    );
+    reset.onclick = () => {
+      clearWatches = !clearWatches;
+      reset.setAttribute("aria-pressed", String(clearWatches));
+      status.textContent = clearWatches
+        ? t(
+            "保存后将取消全部事件追踪。",
+            "Saving will remove all event watches.",
+            "Tallennus poistaa tapahtumaseurannan.",
+          )
+        : "";
+    };
+  }
   const bar = el(page, "div", null, "settings-actions settings-save");
   el(bar, "button", t("取消", "Cancel", "Peruuta")).onclick = closeSettings;
   const apply = el(
@@ -345,6 +375,14 @@ function settingsPage() {
         "无法保存，请检查浏览器存储权限。",
         "Storage unavailable.",
         "Tallennus ei onnistu.",
+      );
+      return;
+    }
+    if (clearWatches && !Watches.clear()) {
+      status.textContent = t(
+        "无法清除追踪",
+        "Could not clear tracking",
+        "Tyhjennys epäonnistui",
       );
       return;
     }

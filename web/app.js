@@ -239,6 +239,17 @@ function showChanges() {
         ),
       );
   }
+  const watched = Object.entries(next?.events || {}).filter(
+    ([k, v]) => v !== old?.events?.[k] && Watches.changed(k, v),
+  ).length;
+  if (watched)
+    changes.unshift(
+      t(
+        "追踪更新 " + watched + " 项",
+        "Tracked updates · " + watched,
+        "Seurannan päivitykset · " + watched,
+      ),
+    );
   $("changes").textContent = changes.join("　/　");
   $("changes").hidden = !changes.length;
 }
@@ -250,7 +261,7 @@ function anchor(key) {
 function savePosition() {
   const node = [...document.querySelectorAll("[data-anchor]")].find(
     (x) =>
-      x.getBoundingClientRect().bottom > 0 &&
+      x.getBoundingClientRect().bottom > 32 &&
       x.getBoundingClientRect().top < innerHeight,
   );
   try {
@@ -269,6 +280,12 @@ function savePosition() {
         top: scrollY,
         key: node?.dataset.anchor,
         offset: node?.getBoundingClientRect().top,
+        panels: [
+          ...document.querySelectorAll(".revision-log[open],.timeline[open]"),
+        ].map((box) => [
+          box.closest("[data-anchor]").dataset.anchor,
+          box.classList.contains("timeline") ? "timeline" : "revision-log",
+        ]),
         expanded: [...document.querySelectorAll("article .study[open]")].map(
           (box) => box.closest("article").dataset.anchor,
         ),
@@ -289,18 +306,33 @@ function resume() {
     $("query").value = query;
   }
   render();
-  if (state)
-    requestAnimationFrame(() => {
-      const row = state.key ? anchor(state.key) : null;
-      for (const key of state.expanded || []) {
-        const box = anchor(key)?.querySelector(".study");
-        if (box) box.open = true;
-      }
-      if (row && row.getClientRects().length && state.top > 0)
-        scrollBy(0, row.getBoundingClientRect().top - state.offset);
-      else scrollTo(0, state.top);
-      history.scrollRestoration = "auto";
-    });
+  if (state) {
+    history.scrollRestoration = "manual";
+    window.addEventListener(
+      "pageshow",
+      () =>
+        requestAnimationFrame(() => {
+          for (const [key, kind] of state.panels || []) {
+            const panel = anchor(key)?.querySelector(
+              kind === "timeline" ? ".timeline" : ".revision-log",
+            );
+            if (panel) panel.open = true;
+          }
+          const row = state.key ? anchor(state.key) : null;
+          for (const key of state.expanded || []) {
+            const box = anchor(key)?.querySelector(".study");
+            if (box) box.open = true;
+          }
+          if (row && row.getClientRects().length && state.top > 0)
+            scrollBy(0, row.getBoundingClientRect().top - state.offset);
+          else scrollTo(0, state.top);
+          requestAnimationFrame(() => {
+            history.scrollRestoration = "auto";
+          });
+        }),
+      { once: true },
+    );
+  }
 }
 
 function library() {
@@ -451,6 +483,7 @@ function officialPanels(parent, reports) {
     return box;
   }
   const stamp = Date.parse(data.reports[0].end_utc);
+  if (has("finland")) policyEvents(parent, info.events || [], stamp + 86400000);
   if (has("finland") && (current !== "following" || notices.length)) {
     const box = panel(
       t(
@@ -575,8 +608,21 @@ function officialPanels(parent, reports) {
       };
       if (n.dates?.length) {
         const dates = el(row, "div", null, "policy-dates");
-        for (const [kind, ...days] of n.dates)
-          el(dates, "div", labels[kind] + " · " + days.join(" – "));
+        for (const [kind, ...days] of n.dates) {
+          const line = el(
+            dates,
+            "div",
+            labels[kind] + " · " + days.join(" – "),
+          );
+          if (
+            ["effective", "valid"].includes(kind) &&
+            n.stage !== "proposal" &&
+            !(info.events || []).some((e) =>
+              Object.values(e.links).includes(n.url),
+            )
+          )
+            deadline(line, days[0]);
+        }
         el(
           dates,
           "small",
@@ -587,6 +633,8 @@ function officialPanels(parent, reports) {
           ),
         );
       }
+      revisionList(row, n);
+      followEvent(row, n);
     }
   }
   if (has("kuopio") && (current !== "following" || roads.length)) {
@@ -669,6 +717,7 @@ function officialPanels(parent, reports) {
   expireNotices();
 }
 function expireNotices() {
+  refreshCountdowns();
   for (const row of document.querySelectorAll("[data-expiry]"))
     row.hidden =
       !navigator.onLine || !(Number(row.dataset.expiry) > Date.now());
@@ -743,6 +792,10 @@ function render() {
   connectionStatus();
   for (const channel of profile.order) {
     const b = el($("tabs"), "button", channelLabel(channel));
+    if (channel === "following") {
+      b.id = "watched";
+      updateWatchCount();
+    }
     b.setAttribute(
       "aria-pressed",
       String(!query && !savedOnly && current === channel),
@@ -808,7 +861,8 @@ function render() {
     if (
       current === "following" &&
       !profile.topics.length &&
-      !profile.follow.length
+      !profile.follow.length &&
+      !Watches.size()
     ) {
       el(
         news,

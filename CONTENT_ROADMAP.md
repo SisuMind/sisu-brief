@@ -2,6 +2,12 @@
 
 2026 年 12 月 30 日 · 供选题和工程评审
 
+## v0.14.0 首批事件
+
+- 税卡专题只比较 [Kela 公告](https://www.kela.fi/news/taxation-of-kela-benefits-in-2027-request-a-new-tax-card-if-necessary)和 [Vero 年度指南](https://www.vero.fi/en/individuals/tax-cards-and-tax-returns/tax_card/tax-card-at-the-turn-of-the-year/)中的 2027 年税卡起始日，不延伸至个人税率。
+- 学生福利专题只比较 Kela [12 月 14 日公告](https://www.kela.fi/news/changes-to-kela-benefits-in-2027)和[12 月 17 日公告](https://www.kela.fi/news/changes-to-kela-benefits-in-2027-1)中同一学生福利法案的提案与议会通过阶段。多数条款、监护人补助与利息补助分列。来源发生冲突、缺失或改版时保留核查入口。两篇不算独立来源。
+- 旧版方案与当前实现有差异时，以 [设计文档](DESIGN.md) 和 sources.json 为准。后续可增加具体法案编号，仍需逐案审阅。
+
 ## v0.11.0 本轮质量检查
 
 每次生成 quality.json 和 GitHub Actions 摘要。常规来源正常率使用状态为 ok 的数量除以全部常规源。重复率以最近 24 小时去重前的采集数为分母。新摘要通过率只统计实际送入模型的条目，包含复写后通过的结果。没有样本时为 null。仅链接条目包括主动限制、模型未处理和拒绝的情况。首轮拒绝原因与复写次数分别记录。每频道每轮最多额外复写一条，复写稿仍需通过全部校验。

@@ -103,7 +103,14 @@ def edition_index(payload):
             notices[token(row["url"])] = token(
                 [row.get(k) for k in ("title", "date", "revision", "dates")]
             )
-    return dict(news=sorted(news), notices=notices)
+    official = payload.get("official", {})
+    events = {
+        r["tracking"]: r["stamp"]
+        for name in ("suomi", "kela", "vero", "events")
+        for r in official.get(name) or []
+        if r.get("stamp")
+    }
+    return dict(news=sorted(news), notices=notices, events=events)
 
 
 def build(
@@ -137,7 +144,12 @@ def build(
         payload["official"] = official(
             {r["channel"] for r in reports}, datetime.now(UTC)
         )
-        checked = track(payload["official"], dest, datetime.now(UTC))
+        checked = track(
+            payload["official"],
+            dest,
+            datetime.now(UTC),
+            events=any(r["channel"] == "finland" for r in reports),
+        )
         payload["official"]["directory"] = directory()
     quality(payload, dest, checked)
     payload["content_id"] = content_id(payload)
@@ -156,7 +168,11 @@ def build(
         .replace("/*STYLE*/", (web / "style.css").read_text())
         .replace(
             "/*SCRIPT*/",
-            (web / "preferences.js").read_text() + "\n" + (web / "app.js").read_text(),
+            (web / "events.js").read_text()
+            + "\n"
+            + (web / "preferences.js").read_text()
+            + "\n"
+            + (web / "app.js").read_text(),
         )
     )
     for file in [

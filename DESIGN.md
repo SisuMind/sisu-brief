@@ -32,6 +32,13 @@
 | 构建与归档 | [build.py](build.py)、[core/archive.py](core/archive.py)、[core/subscriptions.py](core/subscriptions.py) | 只发布公开输出，保留最近 90 个有记录的日期。经济指标单独缓存 6 小时 |
 | 网页及离线阅读 | [web/app.js](web/app.js)、[web/sw.js](web/sw.js)、[web/manifest.webmanifest](web/manifest.webmanifest) | 保持相对路径和项目作用域，避免干扰同域其他应用 |
 
+## v0.14.0 事件与公告
+
+- [事件核对](core/events.py)按事先审阅的 URL 和明确句式提取日期。专题由 EVIDENCE 绑定到 sources.json 的 event_fact 条目，分别设置芬兰时间停止跟踪日。Kela 前后两篇只能说明同一机构的进展，税卡起始日必须由两个机构给出同一日期。check 为 conflict 或 unavailable 时不显示专题倒计时。检查结果写入 quality.json 的 event_checks。
+- [公告检测](core/policy.py)复用同轮已取的页面，Vero 常规 RSS 仍只用标题。policy.json 存储最新结构化字段、指纹、最近八次前后差异和检测时间，不存原文。旧版本缺少字段时从本次建立基线。离开数据源 30 天后清除检测状态。缺失证据不覆盖最近完整版本。公告检测日期与法律生效日期分开。
+- [阅读端](web/events.js)按赫尔辛基日历日计算倒计时。政策资料在线可见，版本超过 24 小时隐藏。订阅、邮件和离线正文不收录专题。version.json 的 index.events 只有散列标识和版本值。浏览器 sisu-watches-1 仅保存本机关注项及上次确认版本，不随偏好文件导出。提醒数字可与公告修订数重叠。屏蔽词优先于追踪展示。
+- 回归检查使用 python -m unittest -q 和 node --test test_preferences.cjs test_events.cjs。模拟同一网页日期修订、不同机构日期冲突、来源不可用、夏令时和跨版确认，并检查线上 quality.json。
+
 ## v0.13.0 本地偏好
 
 - [偏好逻辑](web/preferences.js)在构建时内嵌到在线页和离线页。#settings 使用同一个 PWA 入口，服务工作线程忽略片段和查询参数。编辑期间推迟更新弹窗。

@@ -23,6 +23,10 @@
 - 面向公众提供公共利益信息的 AI 文本，应按[欧盟 AI 法案第 50 条](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-50)核实角色和透明度义务。页面逐条提示，RSS 与邮件正文也标明 AI。模型校验不等于人工编辑。若在芬兰运营定期网络出版物，应依据[芬兰大众传播言论自由法](https://www.finlex.fi/fi/lainsaadanto/2003/460)核实适用范围、责任编辑、出版者信息、记录留存及更正渠道。
 - 暂不使用追踪、广告脚本或用户账号。语言、频道、筛选、已读、收藏和关注偏好存于本机。偏好 JSON 明文包含个人关键词，仅由读者手动导出。页面托管方和外链目标仍会处理网络请求。接入广告前应复核[芬兰通信监管机构的 Cookie 指引](https://www.traficom.fi/files/media/file/Guidance_on_the_use_of_web_cookies_for_the_service_providers.pdf)，评估 GDPR、非必要追踪同意、撤回机制、隐私说明和跨境传输。其他投放地区需分别评估。
 
+## 事件资料
+
+v0.14.0 的 event_fact 只用于指定资料上的事实字段核对、来源链接与结构化修订记录。来源原文不进入模型、新闻归档、订阅或离线副本。每个新增专题都需核对具体资料的使用条件、事实范围和截止时间。发布前对照 [Kela 使用条款](https://www.kela.fi/about-this-website)和 [Vero 资料使用说明](https://www.vero.fi/en/About-us/contact-us/efil/information-about-vero.fi-and-using-its-content)。普通 Vero 新闻仍按 RSS 标题规则处理。
+
 ## 来源处理
 
 v0.11.0 使用 [sources.json](sources.json) 声明来源、地址、处理方式和复核参考页。清单记录当前工程范围，不证明法律许可。增加新闻源需同步核对频道和清单。未登记来源或更换常规地址会中止发布。

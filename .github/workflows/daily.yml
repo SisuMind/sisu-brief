@@ -37,7 +37,7 @@ jobs:
         run: |
           set -eu
           mkdir -p output/site
-          for file in archive.json metrics.json; do
+          for file in archive.json metrics.json policy.json; do
             code=$(curl --retry 3 --max-time 40 -sSL -o "/tmp/$file" -w "%{http_code}" "https://sisumind.org/sisu-brief/$file?run=$GITHUB_RUN_ID")
             case "$code" in
               200) cp "/tmp/$file" "output/site/$file" ;;

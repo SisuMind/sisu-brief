@@ -1,0 +1,110 @@
+"""Check official text in memory. Persist no article text or source URLs."""
+
+import hashlib
+import json
+import re
+from datetime import datetime, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from core.collector import clean, fetch
+
+DATE = r"(\d{1,2} [A-Za-z]+ \d{4})\b"
+EVENT = re.compile(
+    r"\b(?:(?P<valid>(?:will be |is |are )?valid from)|(?P<effective>(?:take[s]? effect|enter[s]? into force|come[s]? into force)(?: for the most part)? on)) "
+    + DATE,
+    re.I,
+)
+BREAK = re.compile(
+    r"\bwill be down from " + DATE + r" (?:\d{1,2}(?::\d\d)? [ap]m )?to " + DATE, re.I
+)
+UNCERTAIN = re.compile(
+    r"\b(if|unless|until|conditional|subject to|propos\w*|draft|not|never|may(?! \d{4})|might|could|would|should|expected|planned|pending|intend\w*|aim\w*|unlikely|delay\w*|postpon\w*|cancel\w*|no longer)\b",
+    re.I,
+)
+
+
+def dates(blocks):
+    result = set()
+
+    def iso(raw):
+        return datetime.strptime(raw, "%d %B %Y").date().isoformat()
+
+    for block in blocks:
+        if re.search(
+            r"\b(?:propos\w*|draft|pending|subject to|if approved)\b", block, re.I
+        ):
+            continue
+        for sentence in re.split(r"(?<=[.!?])\s+", block):
+            if sentence.endswith("?") or UNCERTAIN.search(sentence):
+                continue
+            for match in EVENT.finditer(sentence):
+                try:
+                    result.add(
+                        ("valid" if match["valid"] else "effective", iso(match[3]))
+                    )
+                except ValueError:
+                    continue
+            for start, end in BREAK.findall(sentence):
+                try:
+                    if iso(start) <= iso(end):
+                        result.add(("break", iso(start), iso(end)))
+                except ValueError:
+                    continue
+    return [list(item) for item in sorted(result, key=lambda x: (x[1], x[0]))]
+
+
+def digest(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def inspect_notice(row, raw, old, today):
+    tag = "article" if row["source"] == "kela" else "main"
+    article = re.search(rf"<{tag}\b[^>]*>(.*?)</{tag}>", raw.decode(), re.S | re.I)
+    if not article:
+        raise ValueError("missing article")
+    blocks = [
+        clean(v)
+        for v in re.findall(
+            r"<(?:h[1-4]|p|li)\b[^>]*>(.*?)</(?:h[1-4]|p|li)>", article[1], re.S | re.I
+        )
+    ]
+    if len(blocks) < 2 or blocks[0].casefold() != row["title"].casefold():
+        raise ValueError("unconfirmed article")
+    marks = dates(blocks)
+    token = digest("\n".join(blocks))
+    state = dict(token=token, marks=digest(json.dumps(marks)), seen=today)
+    if old and old.get("token") != token:
+        state["change"] = "dates" if old.get("marks") != state["marks"] else "text"
+        state["changed"] = today
+    elif old and old.get("change"):
+        state.update(change=old["change"], changed=old["changed"])
+    if marks:
+        row["dates"] = marks
+    if "change" in state:
+        row.update(revision=token, change=state["change"], changed=state["changed"])
+    return state
+
+
+def track(info, dest, now):
+    path = dest / "policy.json"
+    previous = json.loads(path.read_text()) if path.exists() else {}
+    cutoff = (now.date() - timedelta(days=30)).isoformat()
+    state = {k: v for k, v in previous.items() if v["seen"] > cutoff}
+
+    def scan(source):
+        result = {}
+        for row in info.get(source) or []:
+            key = digest(row["url"])
+            try:
+                result[key] = inspect_notice(
+                    row, fetch(row["url"]), state.get(key), now.date().isoformat()
+                )
+            except Exception as exc:
+                print("Notice check skipped", source, type(exc).__name__)
+        return result
+
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(scan, ("kela", "suomi")))
+    for batch in results:
+        state.update(batch)
+    print("Notices checked", sum(map(len, results)))
+    path.write_text(json.dumps(state))

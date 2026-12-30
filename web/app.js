@@ -250,6 +250,45 @@ function officialPanels(parent, reports) {
       );
       seen.add(key);
       links(row, [{ url: n.url, source: n.title }]);
+      if (n.change)
+        el(
+          row,
+          "small",
+          (n.change === "dates"
+            ? t(
+                "检测到日期信息变化",
+                "Date information changed",
+                "Päivätiedot muuttuneet",
+              )
+            : t(
+                "检测到原文变化",
+                "Source text changed",
+                "Lähdeteksti muuttunut",
+              )) +
+            " · " +
+            n.changed +
+            " UTC",
+          "revision",
+        );
+      const labels = {
+        effective: t("条款生效", "Provision takes effect", "Voimaantulo"),
+        valid: t("有效期开始", "Valid from", "Voimassa alkaen"),
+        break: t("服务暂停", "Service interruption", "Käyttökatko"),
+      };
+      if (n.dates?.length) {
+        const dates = el(row, "div", null, "policy-dates");
+        for (const [kind, ...days] of n.dates)
+          el(dates, "div", labels[kind] + " · " + days.join(" – "));
+        el(
+          dates,
+          "small",
+          t(
+            "日期由程序提取，适用事项和具体时间请查原文。",
+            "Dates extracted automatically. Check scope and times at source.",
+            "Päivät poimittu automaattisesti. Tarkista soveltamisala ja ajat lähteestä.",
+          ),
+        );
+      }
     }
   }
   if (has("kuopio")) {

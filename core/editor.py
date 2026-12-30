@@ -36,6 +36,8 @@ summary (up to 220 characters). Use only supplied facts. Do not add interpretati
 Lead with what changed. Add a distinct fact in the summary: time, affected group,
 comparison period or effective date when supplied. Preserve uncertainty, attribution
 and the distinction between plans and decisions. Never infer a cause or outcome.
+Keep every rate paired with its original direction and comparison period.
+Do not exchange year-on-year and month-on-month values. Keep negative signs.
 Use the same percentage figures and units in each language. Do not convert
 percentage points into percent. If context is sparse, do not guess details.
 Do not copy source headlines or sentences verbatim. No URLs or advice.
@@ -107,27 +109,24 @@ def translation_conflict(title, summary):
     return False
 
 
-def amounts_match(zh, en):
-    # Compare like-for-like monetary magnitudes when both translations name CNY.
-    def amount(number, unit):
-        return Decimal(number.replace(",", "")) * Decimal(10) ** unit
-
-    chinese = {
-        amount(n, 12 if u == "万亿" else 8)
-        for n, u in re.findall(r"(\d[\d,]*(?:[.]\d+)?)\s*(万亿|亿)元", zh)
-    }
-    english = {
-        amount(n, {"million": 6, "billion": 9, "trillion": 12}[u])
-        for n, u in re.findall(
-            r"(\d[\d,]*(?:[.]\d+)?)\s+(million|billion|trillion)\s+(?:yuan|cny|rmb)",
-            en.lower(),
+def amounts(text):
+    units = {"万亿": 12, "亿": 8, "万": 4, "million": 6, "billion": 9, "trillion": 12}
+    return {
+        Decimal(n.replace(",", "")) * Decimal(10) ** units[u or en]
+        for n, u, en in re.findall(
+            r"(\d[\d,]*(?:[.]\d+)?)\s*(?:(万亿|亿|万)元|(million|billion|trillion)\s+(?:yuan|cny|rmb)\b)",
+            text.lower(),
         )
     }
+
+
+def amounts_match(zh, en):
+    chinese, english = amounts(zh), amounts(en)
     return not (chinese and english) or chinese == english
 
 
 RATE = re.compile(
-    r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(percentage\s+points?|prosenttiyksikk\w*|个百分点|%|％|per\s*cent\b|prosentti\w*)",
+    r"(?<!\d)([+−-]?\d+(?:[.,]\d+)?)\s*(percentage\s+points?|prosenttiyksikk\w*|个百分点|%|％|per\s*cent\b|prosentti\w*)",
     re.I,
 )
 
@@ -135,16 +134,92 @@ RATE = re.compile(
 def rates(text):
     return {
         (
-            Decimal(n.replace(",", ".")),
+            abs(Decimal(n.replace(",", ".").replace("−", "-"))),
             unit.lower().startswith(("percentage", "prosenttiyksikk", "个百分点")),
         )
         for n, unit in RATE.findall(text)
     }
 
 
+DIRECTION = re.compile(
+    r"(?P<down>下降|下跌|降低|减少|回落|下滑|收缩|\b(?:fell|down|declin\w*|dropped|decreas\w*|contracted|laski|väheni|pieneni)\b)"
+    r"|(?P<up>增长|上涨|上升|增加|提高|扩大|\b(?:rose|up|grew|growth|increas\w*|gained|kasvoi|nousi)\b)",
+    re.I,
+)
+BASIS = re.compile(
+    r"(?P<annual>同比|\b(?:year[- ]on[- ]year|yoy|annually|annual|vuodentakaisesta)\b)"
+    r"|(?P<monthly>环比|\b(?:month[- ]on[- ]month|mom|edelliskuukaudesta)\b)",
+    re.I,
+)
+
+
+def rate_context(text):
+    """Bind explicit cues to the next rate within a short clause."""
+    start = 0
+    for match in RATE.finditer(text):
+        before = re.split(r"[。；;，,!?！？\n]|\.\s+", text[start : match.start()])[-1][
+            -55:
+        ]
+        start = match.end()
+        direction = [m.lastgroup for m in DIRECTION.finditer(before)]
+        basis = [m.lastgroup for m in BASIS.finditer(before)]
+        sign = match[1][0]
+        trend = (
+            "down"
+            if sign in "-−"
+            else "up"
+            if sign == "+"
+            else direction[-1]
+            if direction
+            else None
+        )
+        if sign in "+-−" and direction and direction[-1] != trend:
+            raise ValueError("conflicting signed rate")
+        suffix = BASIS.match(text[match.end() :].lstrip())
+        yield (
+            next(iter(rates(match[0]))),
+            trend,
+            suffix.lastgroup if suffix else basis[-1] if basis else None,
+        )
+
+
+def verify_context(text, source):
+    known = list(rate_context(source))
+    negative = {
+        next(iter(rates(m[0])))
+        for m in RATE.finditer(source)
+        if m[1].startswith(("-", "−"))
+    }
+    seen = {}
+    for line in text.values():
+        for field in line.values():
+            for rate, trend, basis in rate_context(field):
+                candidates = [(d, b) for r, d, b in known if r == rate]
+                if (
+                    rate in negative
+                    and not trend
+                    and all(d == "down" for d, b in candidates)
+                ):
+                    raise ValueError("negative sign dropped")
+                if not any(
+                    (not trend or not d or d == trend)
+                    and (not basis or not b or b == basis)
+                    for d, b in candidates
+                ):
+                    raise ValueError("inconsistent rate direction or period")
+                for i, cue in enumerate((trend, basis)):
+                    if cue and len({pair[i] for pair in candidates if pair[i]}) <= 1:
+                        if seen.setdefault((rate, i), cue) != cue:
+                            raise ValueError("conflicting rate translations")
+
+
 def check_facts(text, originals):
-    source = " ".join(i["title"] + " " + i.get("excerpt", "") for i in originals)
+    source = "\n".join(i["title"] + "\n" + i.get("excerpt", "") for i in originals)
     known = rates(source)
+    verify_context(text, source)
+    supported = amounts(source)
+    if any(not amounts(" ".join(line.values())) <= supported for line in text.values()):
+        raise ValueError("unsupported CNY amount")
     figures = [rates(" ".join(line.values())) for line in text.values()]
     if any(not values <= known or values != figures[0] for values in figures):
         raise ValueError("unsupported or inconsistent percentage")

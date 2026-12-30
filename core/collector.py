@@ -1,4 +1,4 @@
-"""SisuMind sisu-brief v0.9.0"""
+"""SisuMind sisu-brief"""
 
 import gzip
 import html
@@ -16,11 +16,12 @@ import feedparser
 from core import statfin
 
 BEIJING = ZoneInfo("Asia/Shanghai")
+VERSION = "0.10.0"
 LIMIT = 12 * 1024 * 1024
 
 
 def fetch(url):
-    req = Request(url, headers={"User-Agent": "SisuMind-SisuBrief/0.9.0"})
+    req = Request(url, headers={"User-Agent": f"SisuMind-SisuBrief/{VERSION}"})
     traffic = urlsplit(url).hostname == "tie.digitraffic.fi"
     if traffic:
         req.add_header("Digitraffic-User", "SisuMind/SisuBrief 1.0")
@@ -179,7 +180,12 @@ def deduplicate(rows):
     for row in sorted(rows, key=lambda x: x["published_utc"], reverse=True):
         keys = [
             ("url", canonical(row["references"][0]["url"])),
-            ("title", row["title"].casefold()),
+            (
+                "title",
+                row["title"].casefold(),
+                row["published_utc"],
+                row.get("excerpt", ""),
+            ),
         ]
         item = next((seen[k] for k in keys if k in seen), None)
         if item is None:
@@ -200,7 +206,7 @@ def run(sources, end, enrich=None):
         results = list(pool.map(lambda pair: collect(pair, end), sources.items()))
     items = deduplicate([row for _, rows in results for row in rows])
     return dict(
-        version="0.9.0",
+        version=VERSION,
         start_utc=(end - timedelta(days=1)).isoformat(),
         end_utc=end.isoformat(),
         health=[h for h, _ in results],

@@ -226,6 +226,22 @@ details {
   display: block;
   margin-bottom: 4px;
 }
+.policy-dates {
+  background: #f3f8f6;
+  border-left: 3px solid #217965;
+  margin-top: 10px;
+  padding: 8px 12px;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+.policy-dates small {
+  margin: 4px 0 0;
+}
+.notice .revision {
+  color: #884308;
+  font-weight: 600;
+  margin-top: 8px;
+}
 .notice a {
   color: #155d50;
   text-underline-offset: 3px;

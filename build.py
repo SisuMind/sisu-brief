@@ -8,7 +8,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from core.archive import archive
-from core.collector import yle_headlines
+from core.collector import VERSION, yle_headlines
+from core.policy import track
 from core.indicators import indicators
 from core.official import official
 from core.learning import lessons
@@ -96,8 +97,11 @@ def build(
         payload["official"] = official(
             {r["channel"] for r in reports}, datetime.now(UTC)
         )
+        track(payload["official"], dest, datetime.now(UTC))
     payload["content_id"] = content_id(payload)
-    version = dict(end_utc=reports[0]["end_utc"], content_id=payload["content_id"])
+    version = dict(
+        version=VERSION, end_utc=reports[0]["end_utc"], content_id=payload["content_id"]
+    )
     (dest / "version.json").write_text(json.dumps(version))
     web = ROOT / "web"
     page = (

@@ -1,5 +1,6 @@
 """Build an offline-capable issue using only sanitized public exports."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -31,6 +32,34 @@ def metrics(dest):
     return result
 
 
+def content_id(payload):
+    """Only reader-facing content should trigger a refresh prompt."""
+    channels = {}
+    for report in payload["reports"]:
+        stories = report.get("digest", {}).get("stories", [])
+        covered = {ref["url"] for s in stories for ref in s["references"]}
+        channels[report["channel"]] = dict(
+            stories=[
+                {
+                    k: s[k]
+                    for k in ("text", "references", "published_utc", "revised")
+                    if k in s
+                }
+                for s in stories
+            ],
+            links=[
+                i
+                for i in report["items"]
+                if not any(ref["url"] in covered for ref in i["references"])
+            ],
+        )
+    readings = {
+        s["name"]: s["points"] for s in payload.get("metrics", {}).get("series", [])
+    }
+    content = [channels, payload.get("headlines", []), readings]
+    return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
+
+
 def build(src=ROOT / "output/public", dest=ROOT / "output/site", *, headlines=False):
     dest.mkdir(parents=True, exist_ok=True)
     reports = []
@@ -50,7 +79,9 @@ def build(src=ROOT / "output/public", dest=ROOT / "output/site", *, headlines=Fa
         )
     if any(r["channel"] == "economy" for r in reports):
         payload["metrics"] = metrics(dest)
-    (dest / "version.json").write_text(json.dumps({"end_utc": reports[0]["end_utc"]}))
+    payload["content_id"] = content_id(payload)
+    version = dict(end_utc=reports[0]["end_utc"], content_id=payload["content_id"])
+    (dest / "version.json").write_text(json.dumps(version))
     web = ROOT / "web"
     page = (
         (web / "index.html")

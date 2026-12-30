@@ -5,10 +5,27 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
-from build import build
+from build import build, content_id
 
 
 class Website(unittest.TestCase):
+    def test_update_signal(self):
+        story = dict(
+            text={"zh": {"summary": "初稿"}},
+            references=[dict(url="https://example.org")],
+        )
+        report = dict(channel="finland", items=[], digest=dict(stories=[story]))
+        payload = dict(reports=[report])
+        initial = content_id(payload)
+        report.update(end_utc="later", health=[{"status": "ok"}])
+        story.update(fingerprint="different", score=10)
+        self.assertEqual(initial, content_id(payload))
+        story["text"]["zh"]["summary"] = "修订稿"
+        changed = content_id(payload)
+        self.assertNotEqual(initial, changed)
+        payload["headlines"] = [dict(title="news")]
+        self.assertNotEqual(changed, content_id(payload))
+
     @patch("build.indicators", return_value={"series": []})
     def test_safe_offline_issue(self, metrics):
         with tempfile.TemporaryDirectory() as tmp:
@@ -31,6 +48,9 @@ class Website(unittest.TestCase):
                 build(src, dest, headlines=True)
             self.assertIn("ONLINE-ONLY", (dest / "index.html").read_text())
             offline = (dest / "offline.html").read_text()
+            version = json.loads((dest / "version.json").read_text())
+            self.assertIn(version["content_id"], offline)
+            self.assertIn(version["content_id"], (dest / "index.html").read_text())
             self.assertNotIn("ONLINE-ONLY", offline)
             self.assertIn('name="sisu-offline"', offline)
             self.assertTrue((dest / "sw.js").exists())

@@ -83,6 +83,35 @@ select {
   font-size: 14px;
   margin-top: 8px;
 }
+#update {
+  width: min(400px, 90vw);
+  box-sizing: border-box;
+  padding: 24px;
+  border: 1px solid #d4ded6;
+  border-radius: 18px;
+  color: inherit;
+  box-shadow: 0 15px 55px #112f2e30;
+}
+#update::backdrop {
+  background: #112f2e65;
+}
+#update-title {
+  margin: 0;
+}
+#update-message {
+  margin: 10px 0 22px;
+  color: #415956;
+}
+.update-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+#apply-update {
+  background: #084940;
+  color: white;
+}
 #install,
 #refresh {
   background: #084940;

@@ -175,6 +175,8 @@ function star(article, s) {
   };
 }
 
+let pendingEdition = null;
+const notified = new Set();
 function connectionStatus() {
   const cached = !!document.querySelector('meta[name="sisu-offline"]');
   $("connectivity").hidden = navigator.onLine && !cached;
@@ -183,9 +185,11 @@ function connectionStatus() {
     "Offline copy. Original links need a connection.",
     "Offline-kopio. Linkit tarvitsevat verkkoyhteyden.",
   );
-  if (cached && navigator.onLine) $("refresh").hidden = false;
-  if (cached)
-    $("refresh").textContent = t("重新连接", "Reconnect", "Yhdistä uudelleen");
+  $("refresh").hidden = !navigator.onLine || !(cached || pendingEdition);
+  $("refresh").textContent = pendingEdition
+    ? t("查看最新简报", "View latest brief", "Näytä uusin katsaus")
+    : t("重新连接", "Reconnect", "Yhdistä uudelleen");
+  if (!navigator.onLine && $("update").open) $("update").close();
   $("install").textContent = t("安装简报", "Install app", "Asenna sovellus");
 }
 
@@ -230,11 +234,18 @@ function render() {
         "Yle headlines are shown as published.",
         "Ylen otsikot esitetään alkuperäisinä.",
       );
-  $("refresh").textContent = t(
-    "已有新简报，点击更新",
-    "New brief available · Refresh",
-    "Päivitä uusin katsaus",
+  $("update-title").textContent = t(
+    "简报有更新",
+    "Your brief has been updated",
+    "Katsaus on päivittynyt",
   );
+  $("update-message").textContent = t(
+    "现在刷新查看最新内容，或稍后点击页面上方的「查看最新简报」。",
+    "Refresh now or keep reading and choose “View latest brief” at the top later.",
+    "Päivitä nyt tai jatka lukemista ja valitse myöhemmin sivun yläreunasta ”Näytä uusin katsaus”.",
+  );
+  $("later").textContent = t("稍后再看", "Later", "Myöhemmin");
+  $("apply-update").textContent = t("立即更新", "Refresh now", "Päivitä nyt");
   connectionStatus();
   for (const channel of ["all", ...data.reports.map((r) => r.channel)]) {
     const b = el($("tabs"), "button", channelLabel(channel));
@@ -546,7 +557,10 @@ if (data.wordLicense) {
 
 // Keep the offline copy self-contained. Never interrupt reading or a search.
 if (["http:", "https:"].includes(location.protocol)) {
-  $("refresh").onclick = () => location.reload();
+  $("later").onclick = () => $("update").close();
+  $("apply-update").onclick = $("refresh").onclick = () => {
+    if (navigator.onLine) location.reload();
+  };
   if ("serviceWorker" in navigator && window.isSecureContext)
     navigator.serviceWorker
       .register("./sw.js", { scope: "./" })
@@ -567,16 +581,36 @@ if (["http:", "https:"].includes(location.protocol)) {
     connectionStatus();
     checkEdition();
   });
+  let lastCheck = Date.parse(data.reports[0].end_utc);
   async function checkEdition() {
-    if (document.hidden) return;
+    if (document.hidden || !navigator.onLine) return;
     try {
       const response = await fetch("version.json", { cache: "no-store" });
       if (!response.ok) return;
       const version = await response.json();
-      if (Date.parse(version.end_utc) > Date.parse(data.reports[0].end_utc))
-        $("refresh").hidden = false;
+      const checked = Date.parse(version.end_utc);
+      if (
+        document.hidden ||
+        !navigator.onLine ||
+        !(checked > lastCheck) ||
+        !/^[a-f0-9]{64}$/.test(version.content_id)
+      )
+        return;
+      lastCheck = checked;
+      pendingEdition =
+        version.content_id === data.content_id ? null : version.content_id;
+      connectionStatus();
+      const dialog = $("update");
+      if (!pendingEdition) {
+        if (dialog.open) dialog.close();
+        return;
+      }
+      if (notified.has(pendingEdition)) return;
+      notified.add(pendingEdition);
+      if (!dialog.open) dialog.showModal();
     } catch {} // The embedded edition is available without a connection.
   }
+  checkEdition();
   setInterval(checkEdition, 15 * 60 * 1000);
   document.addEventListener("visibilitychange", checkEdition);
 }

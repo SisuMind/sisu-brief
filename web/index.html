@@ -20,6 +20,14 @@
 <div id="connectivity" role="status" hidden></div>
 <button id="install" hidden></button>
 <button id="refresh" hidden></button>
+<dialog id="update" aria-labelledby="update-title" aria-describedby="update-message">
+  <h2 id="update-title"></h2>
+  <p id="update-message"></p>
+  <div class="update-actions">
+    <button id="later" autofocus></button>
+    <button id="apply-update"></button>
+  </div>
+</dialog>
 <div class="library"><input id="query" type="search" maxlength="120"><input id="day" type="date"><button id="saved"></button><button id="latest"></button></div>
 <div class="controls"><nav id="tabs"></nav><div id="tools"></div></div>
 <div class="layout"><section id="news"></section><aside id="side"></aside></div>

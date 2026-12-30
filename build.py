@@ -154,7 +154,10 @@ def build(
         (web / "index.html")
         .read_text()
         .replace("/*STYLE*/", (web / "style.css").read_text())
-        .replace("/*SCRIPT*/", (web / "app.js").read_text())
+        .replace(
+            "/*SCRIPT*/",
+            (web / "preferences.js").read_text() + "\n" + (web / "app.js").read_text(),
+        )
     )
     for file in [
         "manifest.webmanifest",

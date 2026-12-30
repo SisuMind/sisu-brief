@@ -5,9 +5,17 @@ try {
   prefs = JSON.parse(localStorage.getItem("sisu-brief-v1")) || {};
 } catch {}
 let lang = ["zh", "en", "fi"].includes(prefs.lang) ? prefs.lang : "zh";
-let current = data.reports.some((r) => r.channel === prefs.channel)
-  ? prefs.channel
-  : "all";
+const channels = ["all", "following", ...data.reports.map((r) => r.channel)];
+if (channels.includes("finland"))
+  channels.splice(channels.indexOf("finland") + 1, 0, "life");
+let profile = Reading.defaults(channels);
+try {
+  profile = Reading.validate(
+    JSON.parse(localStorage.getItem("sisu-profile")),
+    channels,
+  );
+} catch {}
+let current = channels.includes(prefs.channel) ? prefs.channel : "all";
 let minimum = prefs.minimum === 70 ? 70 : 0;
 $("language").value = lang;
 function save() {
@@ -32,6 +40,8 @@ function channelLabel(c) {
   return (
     {
       all: t("全部", "All", "Kaikki"),
+      following: t("我的关注", "Following", "Seuranta"),
+      life: t("芬兰生活", "Life in Finland", "Arki Suomessa"),
       economy: t("全球经济", "Economy", "Talous"),
       finland: t("芬兰", "Finland", "Suomi"),
       kuopio: t("库奥皮奥", "Kuopio", "Kuopio"),
@@ -363,6 +373,7 @@ function findStories(reports) {
         all.push({ ...s, channel: report.channel, day });
   }
   return all
+    .filter((s) => savedOnly || matchesView(s, query ? "all" : current))
     .filter((s) =>
       query.split(/\s+/).every((q) =>
         JSON.stringify([s.text, s.references, s.words, channelLabel(s.channel)])
@@ -417,6 +428,16 @@ function connectionStatus() {
 function officialPanels(parent, reports) {
   const info = data.official;
   if (!info) return;
+  const notices = [
+    ...(info.kela || []),
+    ...(info.suomi || []),
+    ...(info.vero || []),
+  ]
+    .filter((item) => matchesView(item, current))
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const roads = (info.traffic || []).filter((r) =>
+    matchesView({ ...r, channel: "kuopio" }, current),
+  );
   const has = (c) => reports.some((r) => r.channel === c);
   const license = {
     url: "https://creativecommons.org/licenses/by/4.0/",
@@ -430,7 +451,7 @@ function officialPanels(parent, reports) {
     return box;
   }
   const stamp = Date.parse(data.reports[0].end_utc);
-  if (has("finland")) {
+  if (has("finland") && (current !== "following" || notices.length)) {
     const box = panel(
       t(
         "芬兰公共服务 · 近 30 天",
@@ -464,11 +485,7 @@ function officialPanels(parent, reports) {
       ],
     );
     const seen = new Set();
-    for (const n of [
-      ...(info.kela || []),
-      ...(info.suomi || []),
-      ...(info.vero || []),
-    ].sort((a, b) => b.date.localeCompare(a.date))) {
+    for (const n of notices) {
       const key = n.source + n.title;
       const row = el(box, "div", null, "notice");
       row.dataset.anchor = n.url;
@@ -493,6 +510,7 @@ function officialPanels(parent, reports) {
       );
       seen.add(key);
       links(row, [{ url: n.url, source: n.title }]);
+      followBadge(row, n);
       const stages = {
         proposal: t("提案", "Proposal", "Ehdotus"),
         passed: t("议会已通过", "Passed by Parliament", "Eduskunta hyväksynyt"),
@@ -571,7 +589,7 @@ function officialPanels(parent, reports) {
       }
     }
   }
-  if (has("kuopio")) {
+  if (has("kuopio") && (current !== "following" || roads.length)) {
     const box = panel(
       t("库奥皮奥 · 道路施工", "Kuopio · Roadworks", "Kuopio · Tietyöt"),
       t(
@@ -601,15 +619,16 @@ function officialPanels(parent, reports) {
         timeStyle: "short",
         timeZone: "Europe/Helsinki",
       });
-    for (const r of info.traffic || []) {
+    for (const r of roads) {
       const row = el(box, "div", null, "notice");
       row.dataset.anchor = r.place + r.start;
       row.dataset.expiry = Math.min(stamp + 10800000, Date.parse(r.end));
       el(row, "small", format(r.start) + " – " + format(r.end));
       el(row, "div", r.place);
+      followBadge(row, { ...r, channel: "kuopio" });
     }
   }
-  if (has("economy")) {
+  if (has("economy") && current !== "following") {
     const box = panel(
       t(
         "失业率 · 芬兰与欧盟",
@@ -666,9 +685,16 @@ function render() {
   const browsing = !!(query || savedOnly || day);
   document.documentElement.lang = lang;
   for (const id of ["tabs", "news", "side", "tools"]) $(id).replaceChildren();
+  const special = ["life", "following"].includes(current);
   const reports = data.reports.filter(
-    (r) => current === "all" || r.channel === current,
+    (r) =>
+      current === "all" ||
+      current === "following" ||
+      current === r.channel ||
+      (current === "life" && ["finland", "kuopio"].includes(r.channel)),
   );
+  $("settings").title = t("阅读设置", "Reading settings", "Lukuasetukset");
+  $("settings").setAttribute("aria-label", $("settings").title);
   const title = t("今日简报", "Today's brief", "Tämän päivän katsaus");
   $("title").textContent = title;
   document.title = title + " · Sisu Brief";
@@ -715,7 +741,7 @@ function render() {
   $("later").textContent = t("稍后再看", "Later", "Myöhemmin");
   $("apply-update").textContent = t("立即更新", "Refresh now", "Päivitä nyt");
   connectionStatus();
-  for (const channel of ["all", ...data.reports.map((r) => r.channel)]) {
+  for (const channel of profile.order) {
     const b = el($("tabs"), "button", channelLabel(channel));
     b.setAttribute(
       "aria-pressed",
@@ -723,6 +749,11 @@ function render() {
     );
     b.onclick = () => {
       current = channel;
+      if (["life", "following"].includes(channel)) {
+        day = "";
+        minimum = 0;
+        unreadOnly = false;
+      }
       resetFilters();
       render();
     };
@@ -746,7 +777,7 @@ function render() {
     minimum = minimum ? 0 : 70;
     render();
   };
-  if (!query && !savedOnly) {
+  if (!query && !savedOnly && !special) {
     const subscriptions = el(tools, "details", null, "subscriptions");
     el(
       subscriptions,
@@ -772,6 +803,28 @@ function render() {
     }
   }
   save();
+  if (special && !browsing) {
+    showViewIntro(news, current);
+    if (
+      current === "following" &&
+      !profile.topics.length &&
+      !profile.follow.length
+    ) {
+      el(
+        news,
+        "p",
+        t(
+          "请先选择主题或填写关注词。",
+          "Choose topics or keywords to get started.",
+          "Valitse ensin aiheet tai avainsanat.",
+        ),
+        "note",
+      );
+      eligible = [];
+      updateUnreadCount();
+      return;
+    }
+  }
   if (minimum && stories.length && !stories.some((s) => s.score >= minimum))
     el(
       news,
@@ -779,7 +832,13 @@ function render() {
       t("没有符合条件的摘要", "No stories at this threshold", "Ei osumia"),
       "note",
     );
-  if (!stories.length && (browsing || !reports.some((r) => r.items.length)))
+  if (
+    !stories.length &&
+    (browsing ||
+      (!special &&
+        !profile.mute.length &&
+        !reports.some((r) => r.items.length)))
+  )
     el(
       news,
       "p",
@@ -795,11 +854,16 @@ function render() {
   const timeline = stories.filter((s) => s.score >= minimum);
   if (!browsing && !minimum) {
     const covered = new Set(
-      stories.flatMap((s) => s.references.map((r) => r.url)),
+      reports
+        .flatMap((r) => r.digest?.stories || [])
+        .flatMap((s) => s.references.map((r) => r.url)),
     );
     for (const report of reports)
       for (const item of report.items)
-        if (!item.references.some((ref) => covered.has(ref.url)))
+        if (
+          !item.references.some((ref) => covered.has(ref.url)) &&
+          matchesView({ ...item, channel: report.channel }, current)
+        )
           timeline.push({ ...item, channel: report.channel });
   }
   if (
@@ -813,6 +877,22 @@ function render() {
       news,
       "p",
       t("暂无重点摘要", "No top stories", "Ei tärkeimpiä uutisia"),
+      "note",
+    );
+  if (
+    !browsing &&
+    !minimum &&
+    !timeline.length &&
+    (special || profile.mute.length)
+  )
+    el(
+      news,
+      "p",
+      t(
+        "近 24 小时没有匹配的简报。",
+        "No matching stories in the last 24 hours.",
+        "Ei vastaavia uutisia viimeisen vuorokauden aikana.",
+      ),
       "note",
     );
   eligible = timeline.sort(newest);
@@ -829,7 +909,8 @@ function render() {
       ),
       "note",
     );
-  if (!browsing && !minimum && !unreadOnly) highlights(news, visible);
+  if (!browsing && !minimum && !unreadOnly && !special)
+    highlights(news, visible);
   for (const story of visible) {
     if (!story.text) {
       const row = el(news, "div", null, "panel original");
@@ -838,6 +919,7 @@ function render() {
         story.published_utc;
       el(meta, "span", channelLabel(story.channel));
       el(meta, "span", t("仅原文", "Link only", "Vain linkki"));
+      followBadge(meta, story);
       sourceLine(row, story.references);
       mark(row, story);
       continue;
@@ -855,6 +937,7 @@ function render() {
     );
     if (story.revised) el(meta, "span", t("已修订", "Revised", "Päivitetty"));
     if (story.score >= 70) el(meta, "span", t("重点", "Top", "Tärkeä"), "tag");
+    followBadge(meta, story);
     el(article, "h2", text.title || text.summary);
     const body = el(article, "p", null, "digest");
     const legacy = !text.title && text.analysis;
@@ -881,14 +964,32 @@ function render() {
   }
   if (unreadOnly) return;
   if (!minimum) officialPanels(news, reports);
+  if (special && !data.official && !minimum)
+    el(
+      news,
+      "p",
+      t(
+        "公共服务公告和路况仅在线提供。",
+        "Public notices and roadworks are online only.",
+        "Tiedotteet ja tietyöt näkyvät vain verkossa.",
+      ),
+      "note",
+    );
   const side = $("side");
-  if (data.headlines?.length && reports.some((r) => r.channel === "finland")) {
+  if (
+    current !== "life" &&
+    data.headlines?.length &&
+    reports.some((r) => r.channel === "finland")
+  ) {
     const box = el(side, "details", null, "headlines");
     box.open = true;
     el(box, "summary", t("Yle 原文标题", "Yle headlines", "Ylen otsikot"));
     const items = data.headlines.filter(
-      (r) => lang === "zh" || (lang === "en") === (r.source === "Yle News"),
+      (r) =>
+        matchesView(r, current) &&
+        (lang === "zh" || (lang === "en") === (r.source === "Yle News")),
     );
+    if (!items.length) box.remove();
     for (const r of items.slice(0, 5)) {
       const row = el(box, "div", null, "headline");
       el(row, "small", stamp(r.published_utc) + " · " + r.source);
@@ -899,6 +1000,7 @@ function render() {
       link.rel = "noopener noreferrer";
     }
   }
+  if (special) return;
   if (reports.some((r) => r.channel === "economy") && data.metrics)
     charts(side);
   const panel = el(side, "div", null, "panel");
@@ -942,6 +1044,8 @@ $("language").onchange = (e) => {
   render();
 };
 resume();
+window.addEventListener("hashchange", pageRoute);
+if (location.hash === "#settings") pageRoute();
 function charts(side) {
   const panel = el(side, "div", null, "panel");
   el(panel, "h3", t("经济指标", "Indicators", "Talousluvut"));
@@ -1117,7 +1221,7 @@ if (["http:", "https:"].includes(location.protocol)) {
         if (dialog.open) dialog.close();
         return;
       }
-      if (notified.has(pendingEdition)) return;
+      if (!$("settings-page").hidden || notified.has(pendingEdition)) return;
       notified.add(pendingEdition);
       if (!dialog.open) dialog.showModal();
     } catch {} // The embedded edition is available without a connection.

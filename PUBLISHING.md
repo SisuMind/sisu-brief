@@ -21,7 +21,7 @@
 
 - [欧盟数字单一市场版权指令第 4、15 条](https://eur-lex.europa.eu/eli/dir/2019/790/oj/eng)分别涉及文本与数据挖掘保留权利和新闻出版者权利。超链接的例外不能扩大解释为全文采集、机器改写或系统性归档授权。还须检查[芬兰版权法](https://www.finlex.fi/fi/lainsaadanto/1961/404)、数据库权和来源协议。
 - 面向公众提供公共利益信息的 AI 文本，应按[欧盟 AI 法案第 50 条](https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-50)核实角色和透明度义务。页面逐条提示，RSS 与邮件正文也标明 AI。模型校验不等于人工编辑。若在芬兰运营定期网络出版物，应依据[芬兰大众传播言论自由法](https://www.finlex.fi/fi/lainsaadanto/2003/460)核实适用范围、责任编辑、出版者信息、记录留存及更正渠道。
-- 暂不使用追踪、广告脚本或用户账号。语言、频道、筛选和收藏存于本机。页面托管方和外链目标仍会处理网络请求。接入广告前应复核[芬兰通信监管机构的 Cookie 指引](https://www.traficom.fi/files/media/file/Guidance_on_the_use_of_web_cookies_for_the_service_providers.pdf)，评估 GDPR、非必要追踪同意、撤回机制、隐私说明和跨境传输。其他投放地区需分别评估。
+- 暂不使用追踪、广告脚本或用户账号。语言、频道、筛选、已读、收藏和关注偏好存于本机。偏好 JSON 明文包含个人关键词，仅由读者手动导出。页面托管方和外链目标仍会处理网络请求。接入广告前应复核[芬兰通信监管机构的 Cookie 指引](https://www.traficom.fi/files/media/file/Guidance_on_the_use_of_web_cookies_for_the_service_providers.pdf)，评估 GDPR、非必要追踪同意、撤回机制、隐私说明和跨境传输。其他投放地区需分别评估。
 
 ## 来源处理
 

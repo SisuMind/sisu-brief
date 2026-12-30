@@ -14,7 +14,7 @@ function save() {
   try {
     localStorage.setItem(
       "sisu-brief-v1",
-      JSON.stringify({ lang, minimum, channel: current }),
+      JSON.stringify({ lang, minimum, channel: current, theme }),
     );
   } catch {}
 }
@@ -73,6 +73,226 @@ try {
   bookmarks = JSON.parse(localStorage.getItem("sisu-stars")) || {};
 } catch {}
 const keyOf = (s) => s.references[0].url + "#" + s.published_utc;
+// Reading state stays in this browser. A changed summary can be read again.
+let unreadOnly = false,
+  pendingIndex = null;
+let read = new Map();
+let previousLinks = null;
+try {
+  read = new Map(JSON.parse(localStorage.getItem("sisu-read-v1") || "[]"));
+} catch {}
+function readingKey(s) {
+  return (
+    keyOf(s) +
+    "#" +
+    (s.fingerprint || (s.text ? JSON.stringify(s.text) : "link"))
+  );
+}
+function isRead(s) {
+  return read.has(readingKey(s));
+}
+function mark(row, story) {
+  const key = readingKey(story);
+  row.dataset.anchor = keyOf(story);
+  const button = el(row.querySelector(".meta"), "button", null, "read-toggle");
+  const fresh =
+    previousLinks &&
+    !previousLinks.has(story.references[0].url) &&
+    !day &&
+    !query &&
+    !savedOnly;
+  const paint = () => {
+    const done = isRead(story);
+    row.classList.toggle("was-read", done);
+    button.textContent = done
+      ? t("✓ 已读", "✓ Read", "✓ Luettu")
+      : fresh
+        ? t("● 新消息", "● New", "● Uusi")
+        : t("● 未读", "● Unread", "● Lukematta");
+    button.setAttribute("aria-pressed", String(done));
+    button.title = done
+      ? t("标为未读", "Mark unread", "Merkitse lukemattomaksi")
+      : t("标为已读", "Mark read", "Merkitse luetuksi");
+    button.setAttribute("aria-label", button.title);
+  };
+  const setRead = (done) => {
+    if (done === isRead(story)) return;
+    if (done) read.set(key, Date.now());
+    else read.delete(key);
+    while (read.size > 1500) read.delete(read.keys().next().value);
+    try {
+      localStorage.setItem("sisu-read-v1", JSON.stringify([...read]));
+    } catch {}
+    paint();
+    if (unreadOnly) render();
+    else updateUnreadCount();
+  };
+  button.onclick = () => setRead(!isRead(story));
+  row.querySelectorAll(".sources a").forEach((a) =>
+    a.addEventListener("click", () => {
+      if (story.references.some((r) => r.url === a.getAttribute("href")))
+        setTimeout(() => setRead(true), 0);
+    }),
+  );
+  paint();
+}
+let eligible = [];
+function updateUnreadCount() {
+  const count = eligible.filter((s) => !isRead(s)).length;
+  $("unread").textContent =
+    t("只看未读", "Unread", "Lukematta") + " · " + count;
+  $("unread").setAttribute("aria-pressed", String(unreadOnly));
+}
+function highlights(news, items) {
+  const picks = items
+    .filter((s) => s.text && s.score >= 70)
+    .sort((a, b) => b.score - a.score || newest(a, b))
+    .slice(0, 5);
+  if (!picks.length) return;
+  const block = el(news, "section", null, "picks");
+  el(block, "h2", t("今日重点", "Today's highlights", "Päivän tärkeimmät"));
+  picks.forEach((s, i) => {
+    const title = s.text[lang] || s.text.en;
+    const b = el(block, "button");
+    el(b, "span", String(i + 1).padStart(2, "0"));
+    el(b, "strong", title.title || title.summary);
+    el(b, "small", "↓");
+    b.onclick = () => {
+      const target = anchor(keyOf(s));
+      if (target) {
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "start" });
+      }
+    };
+  });
+}
+const systemTheme = matchMedia("(prefers-color-scheme: dark)");
+let theme = ["light", "dark"].includes(prefs.theme) ? prefs.theme : "auto";
+function appearance() {
+  const dark = theme === "dark" || (theme === "auto" && systemTheme.matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  document.querySelector('meta[name="theme-color"]').content = dark
+    ? "#101f20"
+    : "#084940";
+  const labels = {
+    auto: t("跟随系统", "System", "Järjestelmä"),
+    dark: t("深色", "Dark", "Tumma"),
+    light: t("浅色", "Light", "Vaalea"),
+  };
+  const b = $("theme");
+  b.textContent = { auto: "◐", light: "☼", dark: "☾" }[theme];
+  b.title = t("主题", "Theme", "Teema") + " · " + labels[theme];
+  b.setAttribute("aria-label", b.title);
+}
+$("theme").onclick = () => {
+  theme = { auto: "dark", dark: "light", light: "auto" }[theme];
+  appearance();
+  save();
+};
+systemTheme.addEventListener("change", appearance);
+function showChanges() {
+  const old = data.index,
+    next = pendingIndex;
+  const changes = [];
+  if (old && Array.isArray(next?.news) && next.notices) {
+    const fresh = next.news.filter((k) => !old.news.includes(k)).length;
+    const added = Object.keys(next.notices).filter(
+      (k) => !Object.hasOwn(old.notices, k),
+    ).length;
+    const revised = Object.keys(next.notices).filter(
+      (k) =>
+        Object.hasOwn(old.notices, k) && old.notices[k] !== next.notices[k],
+    ).length;
+    if (fresh)
+      changes.push(
+        t(
+          fresh + " 条新消息",
+          "New stories · " + fresh,
+          "Uusia uutisia · " + fresh,
+        ),
+      );
+    if (added)
+      changes.push(
+        t(
+          added + " 条新公告",
+          "New notices · " + added,
+          "Uusia tiedotteita · " + added,
+        ),
+      );
+    if (revised)
+      changes.push(
+        t(
+          revised + " 条公告修订",
+          "Revised notices · " + revised,
+          "Päivitettyjä tiedotteita · " + revised,
+        ),
+      );
+  }
+  $("changes").textContent = changes.join("　/　");
+  $("changes").hidden = !changes.length;
+}
+function anchor(key) {
+  return [...document.querySelectorAll("[data-anchor]")].find(
+    (x) => x.dataset.anchor === key,
+  );
+}
+function savePosition() {
+  const node = [...document.querySelectorAll("[data-anchor]")].find(
+    (x) =>
+      x.getBoundingClientRect().bottom > 0 &&
+      x.getBoundingClientRect().top < innerHeight,
+  );
+  try {
+    sessionStorage.setItem(
+      "brief-return",
+      JSON.stringify({
+        day,
+        query,
+        savedOnly,
+        unreadOnly,
+        links: data.reports.flatMap((r) =>
+          [...r.items, ...(r.digest?.stories || [])].map(
+            (s) => s.references[0].url,
+          ),
+        ),
+        top: scrollY,
+        key: node?.dataset.anchor,
+        offset: node?.getBoundingClientRect().top,
+        expanded: [...document.querySelectorAll("article .study[open]")].map(
+          (box) => box.closest("article").dataset.anchor,
+        ),
+      }),
+    );
+    history.scrollRestoration = "manual";
+  } catch {}
+}
+function resume() {
+  let state;
+  try {
+    state = JSON.parse(sessionStorage.getItem("brief-return"));
+    sessionStorage.removeItem("brief-return");
+  } catch {}
+  if (state) {
+    ({ day, query, savedOnly, unreadOnly } = state);
+    previousLinks = new Set(state.links);
+    $("query").value = query;
+  }
+  render();
+  if (state)
+    requestAnimationFrame(() => {
+      const row = state.key ? anchor(state.key) : null;
+      for (const key of state.expanded || []) {
+        const box = anchor(key)?.querySelector(".study");
+        if (box) box.open = true;
+      }
+      if (row && row.getClientRects().length && state.top > 0)
+        scrollBy(0, row.getBoundingClientRect().top - state.offset);
+      else scrollTo(0, state.top);
+      history.scrollRestoration = "auto";
+    });
+}
+
 function library() {
   const date = $("day");
   date.min = dates.at(-1);
@@ -103,6 +323,7 @@ function resetFilters() {
 }
 $("latest").onclick = () => {
   day = "";
+  unreadOnly = false;
   minimum = 0;
   resetFilters();
   render();
@@ -250,6 +471,7 @@ function officialPanels(parent, reports) {
     ].sort((a, b) => b.date.localeCompare(a.date))) {
       const key = n.source + n.title;
       const row = el(box, "div", null, "notice");
+      row.dataset.anchor = n.url;
       row.dataset.expiry = stamp + 86400000;
       el(
         row,
@@ -381,6 +603,7 @@ function officialPanels(parent, reports) {
       });
     for (const r of info.traffic || []) {
       const row = el(box, "div", null, "notice");
+      row.dataset.anchor = r.place + r.start;
       row.dataset.expiry = Math.min(stamp + 10800000, Date.parse(r.end));
       el(row, "small", format(r.start) + " – " + format(r.end));
       el(row, "div", r.place);
@@ -438,6 +661,8 @@ document.addEventListener("visibilitychange", expireNotices);
 
 function render() {
   library();
+  appearance();
+  showChanges();
   const browsing = !!(query || savedOnly || day);
   document.documentElement.lang = lang;
   for (const id of ["tabs", "news", "side", "tools"]) $(id).replaceChildren();
@@ -483,9 +708,9 @@ function render() {
     "Katsaus on päivittynyt",
   );
   $("update-message").textContent = t(
-    "现在刷新查看最新内容，或稍后点击页面上方的「查看最新简报」。",
-    "Refresh now or keep reading and choose “View latest brief” at the top later.",
-    "Päivitä nyt tai jatka lukemista ja valitse myöhemmin sivun yläreunasta ”Näytä uusin katsaus”.",
+    "现在刷新查看最新内容，或稍后点击页面右下角的「查看最新简报」。",
+    "Refresh now or keep reading and choose “View latest brief” in the lower right later.",
+    "Päivitä nyt tai jatka lukemista ja valitse myöhemmin oikeasta alakulmasta ”Näytä uusin katsaus”.",
   );
   $("later").textContent = t("稍后再看", "Later", "Myöhemmin");
   $("apply-update").textContent = t("立即更新", "Refresh now", "Päivitä nyt");
@@ -505,6 +730,12 @@ function render() {
   const stories = findStories(reports);
   const news = $("news");
   const tools = $("tools");
+  const unread = el(tools, "button");
+  unread.id = "unread";
+  unread.onclick = () => {
+    unreadOnly = !unreadOnly;
+    render();
+  };
   const filter = el(
     tools,
     "button",
@@ -584,7 +815,22 @@ function render() {
       t("暂无重点摘要", "No top stories", "Ei tärkeimpiä uutisia"),
       "note",
     );
-  for (const story of timeline.sort(newest)) {
+  eligible = timeline.sort(newest);
+  updateUnreadCount();
+  const visible = unreadOnly ? eligible.filter((s) => !isRead(s)) : eligible;
+  if (unreadOnly && eligible.length && !visible.length)
+    el(
+      news,
+      "p",
+      t(
+        "这里的消息已全部读完。",
+        "You’re all caught up.",
+        "Kaikki uutiset on luettu.",
+      ),
+      "note",
+    );
+  if (!browsing && !minimum && !unreadOnly) highlights(news, visible);
+  for (const story of visible) {
     if (!story.text) {
       const row = el(news, "div", null, "panel original");
       const meta = el(row, "div", null, "meta");
@@ -593,6 +839,7 @@ function render() {
       el(meta, "span", channelLabel(story.channel));
       el(meta, "span", t("仅原文", "Link only", "Vain linkki"));
       sourceLine(row, story.references);
+      mark(row, story);
       continue;
     }
     const text = story.text[lang] || story.text.en;
@@ -620,19 +867,19 @@ function render() {
     );
     body.append(legacy ? text.analysis : text.summary);
     sourceLine(article, story.references);
+    mark(article, story);
     if (story.text.fi) study(article, story);
   }
   if (browsing) {
     el(
       $("side"),
       "p",
-      stories.filter((s) => s.score >= minimum).length +
-        " " +
-        t("条摘要", "stories", "uutista"),
+      visible.length + " " + t("条摘要", "stories", "uutista"),
       "panel",
     );
     return;
   }
+  if (unreadOnly) return;
   if (!minimum) officialPanels(news, reports);
   const side = $("side");
   if (data.headlines?.length && reports.some((r) => r.channel === "finland")) {
@@ -694,7 +941,7 @@ $("language").onchange = (e) => {
   lang = e.target.value;
   render();
 };
-render();
+resume();
 function charts(side) {
   const panel = el(side, "div", null, "panel");
   el(panel, "h3", t("经济指标", "Indicators", "Talousluvut"));
@@ -819,7 +1066,10 @@ if (data.wordLicense) {
 if (["http:", "https:"].includes(location.protocol)) {
   $("later").onclick = () => $("update").close();
   $("apply-update").onclick = $("refresh").onclick = () => {
-    if (navigator.onLine) location.reload();
+    if (navigator.onLine) {
+      savePosition();
+      location.reload();
+    }
   };
   if ("serviceWorker" in navigator && window.isSecureContext)
     navigator.serviceWorker
@@ -859,6 +1109,8 @@ if (["http:", "https:"].includes(location.protocol)) {
       lastCheck = checked;
       pendingEdition =
         version.content_id === data.content_id ? null : version.content_id;
+      pendingIndex = pendingEdition ? version.index : null;
+      showChanges();
       connectionStatus();
       const dialog = $("update");
       if (!pendingEdition) {

@@ -80,6 +80,32 @@ def content_id(payload):
     return hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
 
 
+def edition_index(payload):
+    """Opaque identities for comparisons across skipped editions, without source text."""
+
+    def token(value):
+        return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()[
+            :24
+        ]
+
+    news = set()
+    for report in payload["reports"]:
+        stories = report.get("digest", {}).get("stories", [])
+        covered = {r["url"] for s in stories for r in s["references"]}
+        for s in stories:
+            news.add(token(s["references"][0]["url"]))
+        for item in report["items"]:
+            if not any(r["url"] in covered for r in item["references"]):
+                news.add(token(item["references"][0]["url"]))
+    notices = {}
+    for source in ("kela", "suomi", "vero"):
+        for row in payload.get("official", {}).get(source) or []:
+            notices[token(row["url"])] = token(
+                [row.get(k) for k in ("title", "date", "revision", "dates")]
+            )
+    return dict(news=sorted(news), notices=notices)
+
+
 def build(
     src=ROOT / "output/public",
     dest=ROOT / "output/site",
@@ -115,8 +141,12 @@ def build(
         payload["official"]["directory"] = directory()
     quality(payload, dest, checked)
     payload["content_id"] = content_id(payload)
+    payload["index"] = edition_index(payload)
     version = dict(
-        version=VERSION, end_utc=reports[0]["end_utc"], content_id=payload["content_id"]
+        index=payload["index"],
+        version=VERSION,
+        end_utc=reports[0]["end_utc"],
+        content_id=payload["content_id"],
     )
     (dest / "version.json").write_text(json.dumps(version))
     web = ROOT / "web"

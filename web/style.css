@@ -450,3 +450,258 @@ footer details {
     text-wrap: balance;
   }
 }
+
+/* Reading tools and lead stories */
+#theme {
+  margin-left: auto;
+  font: 24px/1 system-ui;
+  padding: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+}
+#language {
+  margin-left: 0;
+}
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+[data-anchor]:focus-visible {
+  outline: 3px solid #368571;
+  outline-offset: 3px;
+}
+[data-anchor] {
+  scroll-margin: 18px;
+}
+.read-toggle {
+  color: #0d6856;
+  border: 0;
+  background: transparent;
+  padding: 5px;
+  font-size: 13px;
+}
+.was-read h2,
+.was-read .digest {
+  color: #536660;
+}
+.read-toggle[aria-pressed="true"] {
+  color: #526864;
+  background: transparent;
+}
+#changes {
+  color: #176657;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.picks {
+  background: #073f39;
+  color: #f6fbf6;
+  border-radius: 16px;
+  padding: 18px 22px 10px;
+  margin-bottom: 18px;
+}
+#news > .picks:first-child {
+  border: 0;
+}
+.picks h2 {
+  margin: 0 0 9px;
+  font: 600 16px/1.6 system-ui;
+  color: #abedca;
+}
+.picks button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto 1fr auto;
+  text-align: left;
+  gap: 15px;
+  background: transparent;
+  border: none;
+  border-top: 1px solid #ffffff30;
+  padding: 12px 0;
+  border-radius: 0;
+  align-items: baseline;
+  line-height: 1.55;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.picks span {
+  font: italic 22px Georgia;
+  color: #abedca;
+}
+.picks small {
+  color: #abedca;
+  font-size: 18px;
+}
+.picks button:hover {
+  filter: none;
+  color: #b6f2be;
+}
+.picks button:focus-visible {
+  outline-color: #b6f2be;
+}
+#news,
+#side {
+  min-width: 0;
+}
+#tools {
+  gap: 8px;
+}
+#tools button {
+  padding: 8px 11px;
+}
+@media (max-width: 760px) {
+  .bar {
+    flex-wrap: nowrap;
+    gap: 7px;
+  }
+  .bar svg {
+    width: 32px;
+  }
+  #language {
+    font-size: 14px;
+    max-width: 31vw;
+    min-height: 42px;
+  }
+  .library input {
+    font-size: 16px;
+  }
+  .library > *,
+  nav button,
+  #tools button,
+  .star {
+    min-height: 42px;
+  }
+  .star {
+    min-width: 42px;
+    padding: 0;
+  }
+  .picks {
+    padding: 15px 16px 6px;
+  }
+  .picks button {
+    font-size: 16px;
+    gap: 10px;
+  }
+  .meta {
+    gap: 3px 10px;
+  }
+  .read-toggle {
+    min-height: 35px;
+  }
+  #tools button,
+  nav button {
+    font-size: 14px;
+    padding: 7px 9px;
+  }
+  #tools summary {
+    padding: 8px 0;
+    font-size: 14px;
+  }
+  nav {
+    gap: 6px;
+  }
+  .sources a {
+    padding: 4px 0;
+  }
+  .digest {
+    line-height: 1.75;
+  }
+}
+@media (max-width: 375px) {
+  .bar {
+    font-size: 19px;
+  }
+  .bar svg {
+    width: 27px;
+  }
+  .library button,
+  nav button,
+  #tools button {
+    font-size: 13px;
+    padding-inline: 7px;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+:root[data-theme="dark"] body {
+  background: #101f20;
+  color: #ebf4ef;
+}
+:root[data-theme="dark"]
+  :is(
+    header,
+    select,
+    input,
+    article,
+    .panel,
+    details,
+    button,
+    .subscriptions > div,
+    :where(#update)
+  ) {
+  background: #192d2c;
+  border-color: #39514e;
+}
+:root[data-theme="dark"] :is(.row, .headline, .sources, .notice, footer) {
+  border-color: #39514e;
+}
+:root[data-theme="dark"] :is(.digest, .official p, .sources, #update-message) {
+  color: #d7e5df;
+}
+:root[data-theme="dark"]
+  :is(#date, small, footer, .note-time, .was-read h2, .was-read .digest) {
+  color: #aec6be;
+}
+:root[data-theme="dark"] :is(a, .meta, .read-toggle, .subscriptions, #changes) {
+  color: #8fe4c6;
+}
+:root[data-theme="dark"] :is(.study, .study details, .policy-dates, .note) {
+  background: #112524;
+}
+:root[data-theme="dark"] :is(.tag, .notice-meta, #cadence, .digest b) {
+  background: #22493e;
+  color: #a1f1ca;
+}
+:root[data-theme="dark"] :is(.notice .revision, #connectivity) {
+  color: #ffcf8d;
+}
+:root[data-theme="dark"]
+  :is(
+    button[aria-pressed="true"]:not(.read-toggle),
+    #apply-update,
+    #install,
+    #refresh
+  ) {
+  color: #102c27;
+  background: #90dfc1;
+}
+:root[data-theme="dark"] button.read-toggle {
+  background: transparent;
+  border: none;
+}
+:root[data-theme="dark"] button.read-toggle[aria-pressed="true"] {
+  color: #aec6be;
+}
+:root[data-theme="dark"] .picks button,
+:root[data-theme="dark"] .subscriptions {
+  background: transparent;
+}
+:root[data-theme="dark"] .picks button {
+  border-color: #ffffff30;
+}
+:root[data-theme="dark"] polyline {
+  stroke: #8fe4c6;
+}
+/* A deferred update must be reachable without scrolling away from the story. */
+#refresh:not([hidden]) {
+  position: fixed;
+  z-index: 3;
+  right: max(4vw, env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  box-shadow: 0 4px 18px #001a1838;
+  max-width: 90vw;
+}
+main:has(#refresh:not([hidden])) {
+  padding-bottom: 84px;
+}

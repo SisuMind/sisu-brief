@@ -5,10 +5,38 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest.mock import patch
 
-from build import build, content_id
+from build import build, content_id, edition_index
 
 
 class Website(unittest.TestCase):
+    def test_counts_do_not_duplicate_covered_links(self):
+        ref = dict(url="https://example.org/news")
+        story = dict(references=[ref], score=85)
+        report = dict(
+            items=[story, dict(references=[dict(url="https://example.org/b")])]
+        )
+        data = dict(reports=[report])
+        original = edition_index(data)
+        self.assertEqual(len(original["news"]), 2)
+        report["digest"] = dict(stories=[story])
+        self.assertEqual(edition_index(data), original)
+        self.assertNotIn("example.org", json.dumps(original))
+
+    def test_notice_revision_identity(self):
+        notice = dict(
+            title="test policy", url="https://example.org/policy", date="2026-12-01"
+        )
+        payload = dict(
+            reports=[], official=dict(kela=[notice], traffic=[dict(place="hidden")])
+        )
+        first = edition_index(payload)["notices"]
+        notice["revision"] = "changed"
+        second = edition_index(payload)["notices"]
+        self.assertEqual(first.keys(), second.keys())
+        self.assertNotEqual(first, second)
+        self.assertEqual(len(first), 1)
+        self.assertNotIn("policy", json.dumps(first))
+
     def test_update_signal(self):
         story = dict(
             text={"zh": {"summary": "初稿"}},

@@ -8,7 +8,7 @@ items = [
     for n in range(2)
 ]
 group = dict(
-    ids=[0, 1], score=87, text=dict(en=dict(summary="A", analysis="B")), url="bad"
+    ids=[0, 1], score=87, text=dict(en=dict(title="News", summary="A")), url="bad"
 )
 
 
@@ -49,8 +49,8 @@ class Editor(unittest.TestCase):
     def test_isolated_ambiguity(self, generate):
         batch = [dict(items[0], title="Sarvilakki"), dict(items[1], title="Prices")]
         generate.return_value = [
-            dict(ids=[n], score=75, text={"zh": {"summary": value, "analysis": "解读"}})
-            for n, value in enumerate(["法案", "物价变化"])
+            dict(ids=[n], score=75, text={"zh": {"summary": value, "title": "新消息"}})
+            for n, value in enumerate(["物价变化", "法案"])
         ]
         result = edit(batch, dict(limit=3, languages=["zh"]), "")
         self.assertEqual(result["status"], "partial")
@@ -73,12 +73,13 @@ class Editor(unittest.TestCase):
         generate.return_value = [
             dict(
                 group,
+                ids=[0],
                 text=dict(
-                    zh=dict(summary="1306亿元", analysis="修订"),
-                    en=dict(summary="1306 billion yuan", analysis="Revision"),
+                    zh=dict(summary="1306亿元", title="修订"),
+                    en=dict(summary="1306 billion yuan", title="Revision"),
                 ),
             )
         ]
         self.assertFalse(
-            edit(items, dict(limit=3, languages=["zh", "en"]), "")["stories"]
+            edit(items[:1], dict(limit=3, languages=["zh", "en"]), "")["stories"]
         )

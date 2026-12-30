@@ -8,23 +8,38 @@ from datetime import datetime
 from email.message import EmailMessage
 from email.utils import format_datetime
 
-HOME = "https://sisumind.github.io/sisu-brief/"
+HOME = "https://sisumind.org/sisu-brief/"
 
 
 def entries(report, lang, minimum=0):
     stories = report.get("digest", {}).get("stories", [])
-    for story in stories:
+    rows = list(stories)
+    if not minimum:
+        covered = {ref["url"] for story in stories for ref in story["references"]}
+        rows.extend(
+            item
+            for item in report["items"]
+            if not any(ref["url"] in covered for ref in item["references"])
+        )
+    for story in sorted(rows, key=lambda s: s["published_utc"], reverse=True):
+        if "text" not in story:
+            yield (
+                story["references"][0]["source"] + " · " + story["published_utc"],
+                "",
+                story,
+            )
+            continue
         if story["score"] < minimum:
             continue
         copy = story["text"].get(lang, story["text"]["en"])
-        yield (copy["summary"], "AI · " + copy["analysis"], story)
-    if not stories and not minimum:
-        for item in report["items"]:
-            yield (
-                item["references"][0]["source"] + " · " + item["published_utc"],
-                "",
-                item,
-            )
+        label = {"zh": "AI 摘要", "en": "AI summary", "fi": "Tekoälytiivistelmä"}[lang]
+        sources = [
+            ref["source"]
+            + (" · CC BY 4.0 " + ref["license"] if ref.get("license") else "")
+            for ref in story["references"]
+        ]
+        body = f"{label} · {copy['summary']}\n" + " / ".join(sources)
+        yield (copy.get("title") or copy["summary"], body, story)
 
 
 def rss(report, lang):

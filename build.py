@@ -1,9 +1,12 @@
 """Build an offline-capable issue using only sanitized public exports."""
 
 import json
+import os
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from core.archive import archive
+from core.collector import yle_headlines
 from core.indicators import indicators
 from core.learning import lessons
 from core.subscriptions import rss
@@ -11,7 +14,23 @@ from core.subscriptions import rss
 ROOT = Path(__file__).resolve().parent
 
 
-def build(src=ROOT / "output/public", dest=ROOT / "output/site"):
+def metrics(dest):
+    # BLS limits anonymous API use. Keep last good readings between builds.
+    path = dest / "metrics.json"
+    old = json.loads(path.read_text()) if path.exists() else {}
+    now = datetime.now(UTC)
+    if old and now - datetime.fromisoformat(old["checked"]) < timedelta(hours=6):
+        return old
+    current = indicators()
+    previous = {s["name"]: s for s in old.get("series", [])}
+    for series in current["series"]:
+        previous[series["name"]] = dict(series, fetched=current["fetched"])
+    result = dict(checked=now.isoformat(), series=list(previous.values()))
+    path.write_text(json.dumps(result))
+    return result
+
+
+def build(src=ROOT / "output/public", dest=ROOT / "output/site", *, headlines=False):
     dest.mkdir(parents=True, exist_ok=True)
     reports = []
     for path in sorted(src.glob("*/brief.json")):
@@ -24,8 +43,13 @@ def build(src=ROOT / "output/public", dest=ROOT / "output/site"):
         raise RuntimeError("No public channels")
     payload = dict(reports=reports, wordLicense=lessons(reports))
     payload["archive"] = archive(reports, dest)
+    if headlines and any(r["channel"] == "finland" for r in reports):
+        payload["headlines"] = yle_headlines(
+            datetime.fromisoformat(reports[0]["end_utc"])
+        )
     if any(r["channel"] == "economy" for r in reports):
-        payload["metrics"] = indicators()
+        payload["metrics"] = metrics(dest)
+    (dest / "version.json").write_text(json.dumps({"end_utc": reports[0]["end_utc"]}))
     web = ROOT / "web"
     page = (
         (web / "index.html")
@@ -39,4 +63,4 @@ def build(src=ROOT / "output/public", dest=ROOT / "output/site"):
 
 
 if __name__ == "__main__":
-    build()
+    build(headlines=os.getenv("DISABLE_YLE") != "true")

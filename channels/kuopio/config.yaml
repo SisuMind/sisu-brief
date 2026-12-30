@@ -4,3 +4,5 @@ languages:
 - en
 - fi
 limit: 6
+# Retain the original links only until redistribution terms are confirmed.
+links_only: true

@@ -1,59 +1,52 @@
-# Sisu Brief
+# Sisu Brief · 今日简报
 
-SisuMind 的多频道资讯采集器 · v0.7.2
+SisuMind 的多语种静态简报。首页聚合最近 24 小时的内容，按原文发布时间从新到旧排列。重点分数只用于筛选。标题和 AI 摘要独立展示，每条注明时间、机构和直达原文的链接。
 
-| 频道 | 内容 | 摘要语言 |
+**发布前请阅读 [来源政策和发布核查](PUBLISHING.md)。** 本分支默认关闭定时构建和发布。现有线上版本只有在发布新版本后才会改变。
+
+| 频道 | 来源和处理 | 简报语言 |
 | --- | --- | --- |
-| economy | 中美欧经济数据发布、央行公告及财经新闻 | 中文、英文 |
-| finland | Yle 芬兰语头条、最新消息和英文新闻（含国际报道） | 中文、英文、芬兰语 |
-| kuopio | Kuopio 市政府公告 | 中文、英文、芬兰语 |
+| 全球经济 | 国家统计局最新发布、美联储、BLS、BEA、欧洲央行 | 中文、英文 |
+| 芬兰 | 芬兰统计局、赫尔辛基市的开放文本 | 中文、英文、芬兰语 |
+| 库奥皮奥 | 市政府公告暂时仅列机构、时间和链接，未送入模型 | 原文链接 |
 
-当前版本采集 RSS / Atom，按发布时间过滤、合并重复链接或相同标题，保留来源并检查订阅源健康状态。Actions 使用 Ollama 本地 Qwen3 4B，每频道最多两批、每批三条，按批合并同事件并评分。可用仓库变量 DISABLE_AI=true 停用。本地先 ollama pull qwen3:4b-instruct，启动 Ollama，设置 BRIEF_MODEL=qwen3:4b-instruct 后调用。
+免费无广告网页另设 Yle 原文标题区。标题直达原文，不进模型、归档、邮件或自有 RSS。接入广告前需停用或取得相应许可。原来采用的部分商业媒体已经移出默认采集。
 
-## 运行
+## 本地运行
 
-使用 Python 3.12，在项目目录执行
+使用 Python 3.12。若要生成新摘要，先运行本地 Ollama，拉取 qwen3:4b-instruct，再设置环境变量 BRIEF_MODEL=qwen3:4b-instruct。未设置模型时仍可采集、复用之前的摘要并展示原文链接。
 
 ```sh
-python3 -m venv .venv
+python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m unittest -v
-python brief.py --scheduled
-python brief.py --channel finland
+python brief.py --scheduled --public
+python build.py
 ```
 
-默认所有频道，未加 --scheduled 时回看最近 24 小时。定时模式取最近已到的北京时间 07:00，左开右闭，统一输出 UTC。国家统计局无时区的日期按北京时间解析。短列表源可能漏掉早前报道，模型仅在同批次内合并跨语言报道，未做跨日补采。
+在浏览器打开 output/site/index.html。可以单独运行 python brief.py --channel finland 检查本地采集结果。不要把不同批次的公开频道文件混合构建。
 
-## 自动运行与输出
+- 按实际开始采集时间向前取 24 小时，左开右闭。数据存 UTC，展示和日历均为北京时间。国家统计局无时区时间按北京时间解析。芬兰统计局使用原始发布页的完整时间。
+- --scheduled 从 output/site/archive.json 复用有效摘要。按规范化的原文链接和输入指纹识别新增与更正。每个频道每轮最多处理 6 条待办，较新的优先。超过上限的条目在后续轮次仍可见时补处理。未发布前已从短订阅源移除的内容可能漏采。
+- --public 只在 output/public 中导出摘要、时间、引用和状态等字段。原文摘录限于本机或当前构建，不能发布 output/local。运行 python build.py 时单独取 Yle 直链标题。可用 DISABLE_YLE=true 关闭。
+- 归档按发布日期和原文链接合并，保留最近 90 个有记录的日期。旧期号迁移时会过滤不在当前摘要来源范围的历史稿。跨频道搜索和收藏也按原文时间倒序。收藏和偏好只保存在浏览器。
+- 模型不可用或校验失败时显示原文入口。单个来源故障保留其他来源和有效缓存。所有频道均无健康源时停止发布。经济指标每 6 小时检查一次并标注取数时间，失败时保留上次成功数据。图表百分比表示最近两次有效观测的相对变化。
+- 芬兰语摘要支持慢读、译文和词卡，构建可使用固定版本的 SisuMind/finnish-learn 词表及 MIT 声明。只匹配完整词形，不读取用户的学习记录。
 
-[GitHub Actions](https://github.com/SisuMind/sisu-brief/actions/workflows/daily.yml) 在 main 推送和每天 UTC 23:00（北京时间次日 07:00）触发，也可手动输入频道名或 all。实际启动时间可能延后。各频道独立运行，构件保留 30 天。
+## 定时更新与费用
 
-- 本地 output/local/频道/brief.json 含标题、时间、摘录及来源。health.json 记录源状态、最新时间、窗口内数量和无效数（含截止时间后的条目）。超过 60 天无更新标记 stale，频道没有健康源时运行失败。
-- Actions 使用 --public，导出 AI 摘要及 output/public 下的链接、时间、频道和健康元数据，省略标题、摘录和错误详情。
-- 添加频道时在 channels 下新增英文短名目录，参考现有 config.yaml、sources.yaml 和 prompt.md。工作流自动发现目录。languages、limit 和提示词供可选的 enrich(items, config, prompt) 回调使用，不限制原始采集条数。
+[Actions 工作流](.github/workflows/daily.yml) 在每小时第 7 和第 37 分钟排程，计划每天 48 次。页面显示实际检查时间。在线页面会检查轻量的 version.json，如有新版显示更新按钮，不打断阅读。手动运行可选单一频道或 all。只有 main 的完整构建可以部署到 Pages。
 
-## 许可
+上线条件确认后，在公开仓库将 Pages 来源设为 GitHub Actions，并在 Actions 仓库变量中设置 BRIEF_PUBLISH=true。删除这个变量会阻止后续定时运行和部署，已经上线的站点仍可访问。DISABLE_AI=true 停止生成新摘要，已经通过校验的缓存仍然保留。关闭 AI 后如需撤稿，还要处理归档。
 
-原创代码使用 [MIT](LICENSE)。第三方新闻、数据及商标的权利归各自权利人，使用时请核对来源条款。
+- 单个标准 Ubuntu 构建按需启动一次 Ollama 容器。没有新增待处理条目时不拉模型。无需长驻服务器、数据库或付费模型密钥。工作流对私有仓库跳过运行，定时构件保留 1 天。
+- [公开仓库的标准运行器免费](https://docs.github.com/en/billing/concepts/product-billing/github-actions)，仍须遵守[资源和用途条款](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features)、[Pages 限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)及账号存储预算。请监测流量和使用量。这里的零服务器成本不包括域名和内容授权。
+- [定时事件](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)在高峰期可能延迟或丢失。公开仓库长期无活动（60 天）会自动停用定时工作流。若长时间未更新，检查 Actions 状态、来源和部署记录。
 
-## Web
+## 订阅
 
-运行 python brief.py --public --scheduled 后运行 python build.py。可直接打开 output/site/index.html。每次构建也会生成 website 构件。仓库 Settings → Pages → Source 选择 GitHub Actions 后，完整成功的 main 构建可自动部署。
-
-经济频道显示欧洲央行 EUR/CNY、EUR/USD 参考汇率和美国劳工统计局未季调 CPI-U 指数。标注的是最近两次有效观测的相对变化，非同比。数据为构建时抓取，可能滞后。
-
-## Finnish Learn
-
-芬兰语摘要支持系统语音慢读、中英文对照和词卡。构建时使用 SisuMind/finnish-learn 固定版本的词库和 MIT 声明，仅匹配完整词形，不猜测变格。未读取或修改学习进度。本地可把该项目克隆至 finnish-learn 子目录。
-
-## 个性化订阅
-
-[在线阅读](https://sisumind.github.io/sisu-brief/) · [经济 RSS](https://sisumind.github.io/sisu-brief/economy-zh.xml) · [芬兰 RSS](https://sisumind.github.io/sisu-brief/finland-zh.xml) · [库奥皮奥 RSS](https://sisumind.github.io/sisu-brief/kuopio-zh.xml)
-
-切换频道和语言后点击 RSS 获取对应链接。浏览器只在本机记住最近的频道、语言和重点筛选。经济频道无芬兰语时回退至英文。没有摘要时订阅源列出原文链接。
-
-私人邮件默认关闭。仅支持单一收件地址，只有每日定时任务首次成功构建时才投递，手动执行和重跑均不投递。请在 Settings → Secrets and variables → Actions 配置，切勿把地址、密码或订阅者名单提交到仓库。
+按频道和语言提供八个 RSS 文件，经济频道缺少芬兰语时回退英文。私人邮件默认关闭，仅在北京时间每日 07:07 对应的排程首次运行成功时尝试发送一次，手动运行和重跑均不投递。地址和密码只放在仓库 Secrets。
 
 | 类型 | 键 | 内容 |
 | --- | --- | --- |
@@ -64,8 +57,10 @@ python brief.py --channel finland
 | Variables | MAIL_MIN_SCORE | 默认 0，可选 70 只收重点，无匹配则不发 |
 | Variables | MAIL_ENABLED | 确认收件地址和授权后设为 true 启用，删除即可停用 |
 
-每频道每语言最多六条，模型不可用且阈值为零时按链接降级。模型输出可能含错误，阅读重要信息请核对原始来源。
+每频道每语言最多六条。无摘要且阈值为零时只列链接。
 
-## 更正
+## 更正及许可
 
-reviews/YYYY-MM-DD.json 使用北京时间的期号及完整来源链接定位修订稿。只有当日精选中匹配的条目才会替换，仍由采集器提供引用和时间。页面标记已修订。金额校验比较中英文同时明确写出的部分人民币单位，无法保证所有数字和译文正确。
+reviews/YYYY-MM-DD.json 使用北京时间日期和完整来源链接。新稿在每种语言下填写 title 与 summary，并保留 score。旧稿兼容 summary 与 analysis。模型做有限的来源、重复、翻译和金额检查，重要数字和时间仍需人工核实。
+
+原创代码使用 [MIT](LICENSE)。第三方内容及商标权利归相应权利人。

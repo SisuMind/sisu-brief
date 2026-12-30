@@ -1,4 +1,4 @@
-"""SisuMind sisu-brief v0.7.2"""
+"""SisuMind sisu-brief v0.9.0"""
 
 import html
 import io
@@ -12,12 +12,14 @@ from zoneinfo import ZoneInfo
 
 import feedparser
 
+from core import statfin
+
 BEIJING = ZoneInfo("Asia/Shanghai")
 LIMIT = 12 * 1024 * 1024
 
 
 def fetch(url):
-    req = Request(url, headers={"User-Agent": "SisuMind-SisuBrief/0.7.2"})
+    req = Request(url, headers={"User-Agent": "SisuMind-SisuBrief/0.9.0"})
     for attempt in range(2):
         try:
             with urlopen(req, timeout=18) as r:
@@ -47,26 +49,41 @@ def clean(value):
     return " ".join(html.unescape(re.sub(r"<[^>]*>", " ", value)).split())
 
 
-def collect(pair, end):
+def collect(pair, end, *, headlines=False):
     name, url = pair
     health = dict(source=name, url=url, status="error", invalid=0, recent=0)
     rows = []
     try:
-        feed = feedparser.parse(io.BytesIO(fetch(url)))
-        if not feed.version or not feed.entries:
-            raise ValueError("empty or invalid RSS/Atom")
-        if feed.bozo:
-            health["warning"] = str(feed.bozo_exception)[:180]
-        health["entries"] = len(feed.entries)
+        if url == statfin.HOME:
+            entries = statfin.releases(fetch, end)
+            if not entries:
+                health.update(entries=0, status="ok")
+                return health, []
+        else:
+            feed = feedparser.parse(io.BytesIO(fetch(url)))
+            if not feed.version or not feed.entries:
+                raise ValueError("empty or invalid RSS/Atom")
+            if feed.bozo:
+                health["warning"] = str(feed.bozo_exception)[:180]
+            entries = feed.entries
+        health["entries"] = len(entries)
         latest = None
-        for entry in feed.entries:
+        for entry in entries:
             try:
                 dt = timestamp(entry, url)
-                title = clean(entry.get("title", ""))
+                title = entry.get("title", "").strip()
+                if not headlines:
+                    title = clean(title)
                 link = entry.get("link", "").strip()
                 parts = urlsplit(link)
                 if (
                     not title
+                    or (
+                        headlines
+                        and (parts.netloc != "yle.fi" or parts.scheme != "https")
+                    )
+                    or parts.username is not None
+                    or "\\" in link
                     or parts.scheme not in ("https", "http")
                     or not parts.hostname
                     or dt > end
@@ -77,12 +94,25 @@ def collect(pair, end):
                 continue
             latest = max(latest or dt, dt)
             if dt > end - timedelta(days=1):
+                ref = dict(source=name, url=link)
+                if name.startswith("引自国家统计局") and (
+                    entry.get("author")
+                    or not link.startswith("https://www.stats.gov.cn/sj/zxfb/")
+                    or re.search(
+                        "不得转载|禁止转载|未经许可|作者[：:]", entry.get("summary", "")
+                    )
+                ):
+                    continue
+                if url == statfin.HOME or url.startswith("https://www.hel.fi/"):
+                    ref["license"] = "https://creativecommons.org/licenses/by/4.0/"
                 rows.append(
                     dict(
                         title=title,
                         published_utc=dt.isoformat(),
-                        excerpt=clean(entry.get("summary", ""))[:500],
-                        references=[dict(source=name, url=link)],
+                        excerpt=""
+                        if headlines
+                        else clean(entry.get("summary", ""))[:500],
+                        references=[ref],
                     )
                 )
         if latest is None:
@@ -96,6 +126,30 @@ def collect(pair, end):
         health["error"] = str(exc)[:200]
         return health, []
     return health, rows
+
+
+def yle_headlines(end):
+    """Only for direct links on the free, ad-free web page. No AI or syndication."""
+    feeds = [
+        (
+            "Yle News",
+            "https://feeds.yle.fi/uutiset/v1/recent.rss?publisherIds=YLE_NEWS",
+        ),
+        ("Yle Tuoreimmat", "https://yle.fi/rss/uutiset/tuoreimmat"),
+    ]
+    links = {}
+    with ThreadPoolExecutor(2) as pool:
+        for health, rows in pool.map(
+            lambda pair: collect(pair, end, headlines=True), feeds
+        ):
+            if health["status"] != "ok":
+                print("::warning::Headlines unavailable", health["source"])
+            for row in rows:
+                ref = row["references"][0]
+                links[ref["url"]] = dict(
+                    **ref, title=row["title"], published_utc=row["published_utc"]
+                )
+    return sorted(links.values(), key=lambda r: r["published_utc"], reverse=True)
 
 
 def canonical(url):
@@ -112,7 +166,7 @@ def canonical(url):
 
 def deduplicate(rows):
     seen, items = {}, []
-    for row in rows:
+    for row in sorted(rows, key=lambda x: x["published_utc"], reverse=True):
         keys = [
             ("url", canonical(row["references"][0]["url"])),
             ("title", row["title"].casefold()),
@@ -136,7 +190,7 @@ def run(sources, end, enrich=None):
         results = list(pool.map(lambda pair: collect(pair, end), sources.items()))
     items = deduplicate([row for _, rows in results for row in rows])
     return dict(
-        version="0.7.2",
+        version="0.9.0",
         start_utc=(end - timedelta(days=1)).isoformat(),
         end_utc=end.isoformat(),
         health=[h for h, _ in results],

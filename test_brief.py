@@ -65,14 +65,6 @@ class Tests(unittest.TestCase):
 
 
 class Channels(unittest.TestCase):
-    def test_cutoff(self):
-        from datetime import timedelta
-
-        from brief import cutoff
-
-        self.assertEqual(cutoff(END), END)
-        self.assertEqual(cutoff(END - timedelta(seconds=1)), END - timedelta(days=1))
-
     def test_unknown_channel(self):
         from brief import channel
 
@@ -84,11 +76,9 @@ class Channels(unittest.TestCase):
         from brief import channel, discover
 
         for name in discover():
-            report = channel(
-                name, END, lambda items, config, prompt: config["languages"]
-            )
+            report = channel(name, END)
             self.assertEqual(report["channel"], name)
-            self.assertIn("zh", report["ai"])
+            self.assertIn("zh", report["languages"])
 
     def test_public(self):
         import json

@@ -7,7 +7,7 @@ try {
 let lang = ["zh", "en", "fi"].includes(prefs.lang) ? prefs.lang : "zh";
 let current = data.reports.some((r) => r.channel === prefs.channel)
   ? prefs.channel
-  : data.reports[0].channel;
+  : "all";
 let minimum = prefs.minimum === 70 ? 70 : 0;
 $("language").value = lang;
 function save() {
@@ -31,6 +31,7 @@ function el(parent, tag, text, cls) {
 function channelLabel(c) {
   return (
     {
+      all: t("全部", "All", "Kaikki"),
       economy: t("全球经济", "Economy", "Talous"),
       finland: t("芬兰", "Finland", "Suomi"),
       kuopio: t("库奥皮奥", "Kuopio", "Kuopio"),
@@ -46,6 +47,16 @@ function links(parent, refs) {
     a.rel = "noopener noreferrer";
   }
 }
+function sourceLine(article, refs) {
+  for (const ref of refs) {
+    const line = el(article, "div", null, "sources");
+    el(line, "span", t("来源", "Source", "Lähde") + " · " + ref.source);
+    links(line, [
+      { url: ref.url, source: t("阅读原文", "Original", "Lue alkuperäinen") },
+    ]);
+    if (ref.license) links(line, [{ url: ref.license, source: "CC BY 4.0" }]);
+  }
+}
 function stamp(d) {
   return new Date(d).toLocaleString(lang, {
     dateStyle: "medium",
@@ -54,7 +65,7 @@ function stamp(d) {
   });
 }
 const dates = Object.keys(data.archive).sort().reverse();
-let day = dates[0],
+let day = "",
   savedOnly = false,
   query = "";
 let bookmarks = {};
@@ -67,11 +78,14 @@ function library() {
   date.min = dates.at(-1);
   date.max = dates[0];
   date.value = day;
-  date.setAttribute("aria-label", t("选择期号", "Issue date", "Päivä"));
+  date.setAttribute(
+    "aria-label",
+    t("按发布日期浏览", "Publication date", "Julkaisupäivä"),
+  );
   $("query").placeholder = t(
-    "搜索全部期刊和频道",
-    "Search all editions",
-    "Hae kaikista numeroista",
+    "搜索所有日期和频道",
+    "Search all dates and topics",
+    "Hae kaikista aiheista",
   );
   $("query").setAttribute("aria-label", $("query").placeholder);
   $("saved").textContent =
@@ -88,17 +102,15 @@ function resetFilters() {
   $("query").value = "";
 }
 $("latest").onclick = () => {
-  day = dates[0];
+  day = "";
   minimum = 0;
   resetFilters();
   render();
 };
 $("day").onchange = (e) => {
-  if (e.target.value) {
-    day = e.target.value;
-    resetFilters();
-    render();
-  }
+  day = e.target.value;
+  resetFilters();
+  render();
 };
 $("query").oninput = (e) => {
   query = e.target.value.trim().toLowerCase();
@@ -108,23 +120,36 @@ $("saved").onclick = () => {
   savedOnly = !savedOnly;
   render();
 };
-function findStories() {
+const newest = (a, b) =>
+  Date.parse(b.published_utc) - Date.parse(a.published_utc);
+function storiesFor(report) {
+  return day
+    ? data.archive[day]?.[report.channel] || []
+    : report.digest?.stories || [];
+}
+function findStories(reports) {
   let all = [];
-  for (const d of query ? dates : [day]) {
-    for (const [channel, entries] of Object.entries(data.archive[d] || {})) {
-      if (!query && channel !== current) continue;
-      for (const s of entries) all.push({ ...s, channel, day: d });
+  if (savedOnly) {
+    all = Object.values(bookmarks);
+  } else if (query) {
+    for (const d of dates) {
+      for (const [channel, items] of Object.entries(data.archive[d]))
+        for (const s of items) all.push({ ...s, channel, day: d });
     }
+  } else {
+    for (const report of reports)
+      for (const s of storiesFor(report))
+        all.push({ ...s, channel: report.channel, day });
   }
-  if (savedOnly)
-    all = Object.values(bookmarks).sort((a, b) => b.day.localeCompare(a.day));
-  return all.filter((s) =>
-    query.split(/\s+/).every((q) =>
-      JSON.stringify([s.text, s.references, s.words, channelLabel(s.channel)])
-        .toLowerCase()
-        .includes(q),
-    ),
-  );
+  return all
+    .filter((s) =>
+      query.split(/\s+/).every((q) =>
+        JSON.stringify([s.text, s.references, s.words, channelLabel(s.channel)])
+          .toLowerCase()
+          .includes(q),
+      ),
+    )
+    .sort(newest);
 }
 function star(article, s) {
   const key = keyOf(s);
@@ -152,30 +177,63 @@ function star(article, s) {
 
 function render() {
   library();
-  const browsing = !!query || savedOnly || day !== dates[0];
+  const browsing = !!(query || savedOnly || day);
   document.documentElement.lang = lang;
   for (const id of ["tabs", "news", "side", "tools"]) $(id).replaceChildren();
-  const report = data.reports.find((r) => r.channel === current);
-  $("title").textContent = t("今日早报", "Morning brief", "Aamukatsaus");
+  const reports = data.reports.filter(
+    (r) => current === "all" || r.channel === current,
+  );
+  const title = t("今日简报", "Today's brief", "Tämän päivän katsaus");
+  $("title").textContent = title;
+  document.title = title + " · Sisu Brief";
+  $("cadence").textContent = t(
+    "每 30 分钟检查",
+    "Checked every 30 min",
+    "Tarkistus 30 min välein",
+  );
   $("date").textContent =
-    (query || savedOnly ? t("跨频道", "All channels", "Kaikki aiheet") : day) +
-    "  ·  UTC+8";
-  for (const r of data.reports) {
-    const b = el(
-      $("tabs"),
-      "button",
-      channelLabel(r.channel) +
-        "  " +
-        (data.archive[day]?.[r.channel]?.length || 0),
+    t("上次检查", "Last checked", "Tarkistettu") +
+    " " +
+    stamp(data.reports[0].end_utc) +
+    " UTC+8  ·  " +
+    (savedOnly
+      ? t("我的收藏", "Saved", "Tallennetut")
+      : query
+        ? t("全部日期", "All dates", "Kaikki päivät")
+        : day || t("最近 24 小时", "Last 24 hours", "Viimeiset 24 tuntia")) +
+    "  ·  " +
+    t("最新在前", "Newest first", "Uusin ensin");
+  $("notice").textContent = t(
+    "简报标题和摘要由 AI 整理，可能有误。请核对原文。",
+    "AI-generated headlines and summaries may contain errors. Check the originals.",
+    "Tekoälyn laatimissa otsikoissa ja tiivistelmissä voi olla virheitä. Tarkista lähde.",
+  );
+  if (data.headlines?.length)
+    $("notice").textContent +=
+      " " +
+      t(
+        "Yle 标题按原文展示。",
+        "Yle headlines are shown as published.",
+        "Ylen otsikot esitetään alkuperäisinä.",
+      );
+  $("refresh").textContent = t(
+    "已有新简报，点击更新",
+    "New brief available · Refresh",
+    "Päivitä uusin katsaus",
+  );
+  for (const channel of ["all", ...data.reports.map((r) => r.channel)]) {
+    const b = el($("tabs"), "button", channelLabel(channel));
+    b.setAttribute(
+      "aria-pressed",
+      String(!query && !savedOnly && current === channel),
     );
-    b.setAttribute("aria-pressed", String(current === r.channel));
     b.onclick = () => {
-      current = r.channel;
+      current = channel;
       resetFilters();
       render();
     };
   }
-  const stories = findStories();
+  const stories = findStories(reports);
   const news = $("news");
   const tools = $("tools");
   const filter = el(
@@ -188,14 +246,31 @@ function render() {
     minimum = minimum ? 0 : 70;
     render();
   };
-  const rssLang = report.languages.includes(lang) ? lang : "en";
-  const rssLink = el(
-    tools,
-    "a",
-    t("订阅", "Subscribe", "Tilaa") + " RSS · " + rssLang.toUpperCase(),
-  );
-  rssLink.href =
-    "https://sisumind.github.io/sisu-brief/" + current + "-" + rssLang + ".xml";
+  if (!query && !savedOnly) {
+    const subscriptions = el(tools, "details", null, "subscriptions");
+    el(
+      subscriptions,
+      "summary",
+      t("订阅 RSS", "Subscribe via RSS", "Tilaa RSS"),
+    );
+    const menu = el(subscriptions, "div");
+    for (const report of reports) {
+      const locale = report.languages.includes(lang) ? lang : "en";
+      const a = el(
+        menu,
+        "a",
+        channelLabel(report.channel) + " · " + locale.toUpperCase(),
+      );
+      a.href =
+        (location.protocol === "file:"
+          ? "./"
+          : "https://sisumind.org/sisu-brief/") +
+        report.channel +
+        "-" +
+        locale +
+        ".xml";
+    }
+  }
   save();
   if (minimum && stories.length && !stories.some((s) => s.score >= minimum))
     el(
@@ -204,72 +279,78 @@ function render() {
       t("没有符合条件的摘要", "No stories at this threshold", "Ei osumia"),
       "note",
     );
-
-  if (browsing && !stories.length)
+  if (!stories.length && (browsing || !reports.some((r) => r.items.length)))
     el(
       news,
       "p",
-      t(
-        "没有匹配的摘要或这天尚无早报。",
-        "No matching stories or issue.",
-        "Ei osumia tai numeroa.",
-      ),
+      browsing
+        ? t("没有匹配的简报。", "No matching stories.", "Ei osumia.")
+        : t(
+            "最近 24 小时暂无新消息，可按日期查看往期简报。",
+            "No recent news. Select a date to browse earlier stories.",
+            "Ei uusia uutisia. Valitse aiempi päivä.",
+          ),
       "panel",
     );
-  else if (!browsing && !report.items.length)
-    el(
-      news,
-      "p",
-      t(
-        "本期没有可用条目，请查看来源状态。",
-        "No entries. Check source status.",
-        "Ei uutisia. Tarkista lähteet.",
-      ),
-      "panel",
+  const timeline = stories.filter((s) => s.score >= minimum);
+  if (!browsing && !minimum) {
+    const covered = new Set(
+      stories.flatMap((s) => s.references.map((r) => r.url)),
     );
-  else if (!browsing && (!stories.length || report.digest?.status !== "ready"))
+    for (const report of reports)
+      for (const item of report.items)
+        if (!item.references.some((ref) => covered.has(ref.url)))
+          timeline.push({ ...item, channel: report.channel });
+  }
+  if (
+    minimum &&
+    !timeline.length &&
+    !stories.length &&
+    !browsing &&
+    reports.some((r) => r.items.length)
+  )
     el(
       news,
       "p",
-      t(
-        "部分或全部 AI 摘要不可用，可直接阅读原文。",
-        "Some AI summaries are unavailable. Open the original sources below.",
-        "Osa tiivistelmistä puuttuu. Lue alkuperäiset lähteet.",
-      ),
+      t("暂无重点摘要", "No top stories", "Ei tärkeimpiä uutisia"),
       "note",
     );
-  for (const story of stories.filter((s) => s.score >= minimum)) {
+  for (const story of timeline.sort(newest)) {
+    if (!story.text) {
+      const row = el(news, "div", null, "panel original");
+      const meta = el(row, "div", null, "meta");
+      el(meta, "time", stamp(story.published_utc)).dateTime =
+        story.published_utc;
+      el(meta, "span", channelLabel(story.channel));
+      el(meta, "span", t("仅原文", "Link only", "Vain linkki"));
+      sourceLine(row, story.references);
+      continue;
+    }
     const text = story.text[lang] || story.text.en;
     const article = el(news, "article");
     star(article, story);
-    if (browsing)
-      el(
-        article,
-        "small",
-        channelLabel(story.channel) + " · " + story.day + " ",
-      );
-    if (story.revised)
-      el(article, "small", t("已修订", "Revised", "Päivitetty"));
+    article.dataset.generatedBy = "AI";
+    const meta = el(article, "div", null, "meta");
+    el(meta, "time", stamp(story.published_utc)).dateTime = story.published_utc;
     el(
-      article,
-      "div",
-      stamp(story.published_utc) +
-        "  ·  " +
-        t("重要度", "Impact", "Merkitys") +
-        " " +
-        story.score +
-        "/100" +
-        (story.text[lang] ? "" : " · EN"),
-      "meta",
+      meta,
+      "span",
+      channelLabel(story.channel) + (story.text[lang] ? "" : " · EN"),
     );
-    el(article, "h2", text.summary);
+    if (story.revised) el(meta, "span", t("已修订", "Revised", "Päivitetty"));
+    if (story.score >= 70) el(meta, "span", t("重点", "Top", "Tärkeä"), "tag");
+    el(article, "h2", text.title || text.summary);
+    const body = el(article, "p", null, "digest");
+    const legacy = !text.title && text.analysis;
     el(
-      article,
-      "p",
-      t("AI 解读", "AI analysis", "Tekoälyn arvio") + " · " + text.analysis,
-      "note",
+      body,
+      "b",
+      legacy
+        ? t("AI 解读", "AI analysis", "Tekoälyn arvio")
+        : t("AI 摘要", "AI summary", "Tekoälytiivistelmä"),
     );
-    links(article, story.references);
+    body.append(legacy ? text.analysis : text.summary);
+    sourceLine(article, story.references);
     if (story.text.fi) study(article, story);
   }
   if (browsing) {
@@ -283,40 +364,46 @@ function render() {
     );
     return;
   }
-  const list = el(news, "details");
-  list.open = !stories.length;
-  el(
-    list,
-    "summary",
-    t("全部原文", "All sources", "Kaikki uutiset") +
-      " · " +
-      report.items.length,
-  );
-  for (const i of report.items) {
-    const row = el(list, "div", null, "row");
-    links(row, i.references);
-    el(row, "small", stamp(i.published_utc));
-  }
   const side = $("side");
-  if (current === "economy" && data.metrics) charts(side);
+  if (data.headlines?.length && reports.some((r) => r.channel === "finland")) {
+    const box = el(side, "details", null, "headlines");
+    box.open = true;
+    el(box, "summary", t("Yle 原文标题", "Yle headlines", "Ylen otsikot"));
+    const items = data.headlines.filter(
+      (r) => lang === "zh" || (lang === "en") === (r.source === "Yle News"),
+    );
+    for (const r of items.slice(0, 5)) {
+      const row = el(box, "div", null, "headline");
+      el(row, "small", stamp(r.published_utc) + " · " + r.source);
+      const link = el(row, "a", r.title);
+      link.href = r.url;
+      link.lang = r.source === "Yle News" ? "en" : "fi";
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    }
+  }
+  if (reports.some((r) => r.channel === "economy") && data.metrics)
+    charts(side);
   const panel = el(side, "div", null, "panel");
   el(panel, "h3", t("订阅源状态", "Source health", "Lähteiden tila"));
-  for (const h of report.health) {
+  for (const h of reports.flatMap((r) => r.health)) {
     const row = el(panel, "div", null, "row");
     el(row, "span", h.source);
-    el(row, "small", h.status === "ok" ? "✓  " + h.recent : h.status);
+    el(
+      row,
+      "small",
+      h.status === "ok"
+        ? "✓  " + h.recent
+        : h.status === "stale"
+          ? t("久未更新", "Stale", "Vanhentunut")
+          : t("暂不可用", "Unavailable", "Ei saatavilla"),
+    );
   }
-  el(
-    side,
-    "p",
-    t(
-      "AI 摘要可能有误。请核对原文，尤其是数字和政策生效日期。",
-      "AI summaries can be wrong. Check figures and dates against the originals.",
-      "Tarkista luvut ja päivämäärät alkuperäisistä lähteistä.",
-    ),
-    "note",
-  );
 }
+document.addEventListener("click", (event) => {
+  const menu = document.querySelector(".subscriptions[open]");
+  if (menu && !menu.contains(event.target)) menu.open = false;
+});
 $("language").onchange = (e) => {
   lang = e.target.value;
   render();
@@ -368,6 +455,13 @@ function charts(side) {
     links(label, [
       { source: s.name.startsWith("EUR") ? "ECB" : "BLS", url: s.url },
     ]);
+    if (s.fetched)
+      el(
+        panel,
+        "div",
+        t("获取于", "Fetched", "Haettu") + " " + stamp(s.fetched),
+        "note-time",
+      );
     const table = el(panel, "details");
     el(table, "summary", t("历史观测", "Observations", "Havainnot"));
     for (const [date, n] of [...points].reverse())
@@ -382,9 +476,9 @@ function charts(side) {
   el(
     panel,
     "small",
-    t("构建时获取", "Fetched", "Haettu") +
+    t("上次检查", "Last checked", "Tarkistettu") +
       " " +
-      stamp(data.metrics.fetched) +
+      stamp(data.metrics.checked) +
       " UTC+8",
   );
 }
@@ -433,4 +527,21 @@ if (data.wordLicense) {
   const info = el(document.querySelector("footer"), "details");
   el(info, "summary", "Finnish Learn · MIT");
   el(info, "p", data.wordLicense);
+}
+
+// Keep the offline copy self-contained. Never interrupt reading or a search.
+if (["http:", "https:"].includes(location.protocol)) {
+  $("refresh").onclick = () => location.reload();
+  async function checkEdition() {
+    if (document.hidden) return;
+    try {
+      const response = await fetch("version.json", { cache: "no-store" });
+      if (!response.ok) return;
+      const version = await response.json();
+      if (Date.parse(version.end_utc) > Date.parse(data.reports[0].end_utc))
+        $("refresh").hidden = false;
+    } catch {} // The embedded edition is available without a connection.
+  }
+  setInterval(checkEdition, 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", checkEdition);
 }

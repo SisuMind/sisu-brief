@@ -1,7 +1,9 @@
 name: Sisu Brief
 on:
   schedule:
-    - cron: '0 23 * * *'
+    - cron: '7 0-22 * * *'
+    - cron: '7 23 * * *'  # The only daily mail slot, 07:07 UTC+8
+    - cron: '37 * * * *'
   workflow_dispatch:
     inputs:
       channel:
@@ -16,10 +18,12 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  prepare:
+  website:
+    if: >-
+      github.event.repository.private == false &&
+      (github.event_name != 'schedule' || vars.BRIEF_PUBLISH == 'true')
     runs-on: ubuntu-latest
-    outputs:
-      channels: ${{ steps.list.outputs.channels }}
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
         with:
@@ -29,69 +33,24 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest -v
-      - id: list
+      - run: node --check web/app.js
+      - name: Restore published summaries and indicator cache
+        run: |
+          set -eu
+          mkdir -p output/site
+          for file in archive.json metrics.json; do
+            code=$(curl --retry 3 --max-time 40 -sSL -o "/tmp/$file" -w "%{http_code}" "https://sisumind.org/sisu-brief/$file?run=$GITHUB_RUN_ID")
+            case "$code" in
+              200) cp "/tmp/$file" "output/site/$file" ;;
+              404) echo "No previous $file" ;;
+              *) exit 1 ;;
+            esac
+          done
+      - name: Collect and summarize only new or changed items
         env:
           CHANNEL: ${{ inputs.channel || 'all' }}
-        run: |
-          python - <<'PY' >> "$GITHUB_OUTPUT"
-          import json, os
-          from brief import discover
-          name = os.environ["CHANNEL"]
-          names = discover()
-          if name != "all" and name not in names:
-              raise SystemExit("Unknown channel")
-          print("channels=" + json.dumps(names if name == "all" else [name]))
-          PY
-  collect:
-    permissions:
-      contents: read
-    needs: prepare
-    strategy:
-      fail-fast: false
-      matrix:
-        channel: ${{ fromJSON(needs.prepare.outputs.channels) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 16
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-      - run: python -m pip install -r requirements.txt
-      - name: Start local AI
-        if: vars.DISABLE_AI != 'true'
-        timeout-minutes: 5
-        continue-on-error: true
-        run: |
-          docker run -d --name ollama -p 127.0.0.1:11434:11434 ollama/ollama:0.12.6
-          curl --retry 25 --retry-all-errors --retry-delay 2 -fsS http://127.0.0.1:11434/api/version
-          docker exec ollama ollama pull qwen3:4b-instruct > /tmp/pull.log 2>&1 || { tail -c 300 /tmp/pull.log; exit 1; }
-          echo "BRIEF_MODEL=qwen3:4b-instruct" >> "$GITHUB_ENV"
-      - env:
-          CHANNEL: ${{ matrix.channel }}
+          BRIEF_START_OLLAMA: ${{ vars.DISABLE_AI != 'true' }}
         run: python brief.py --scheduled --public --channel "$CHANNEL"
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with:
-          name: sisu-brief-${{ matrix.channel }}-${{ github.run_attempt }}
-          path: output/public/*/*.json
-          retention-days: 30
-          if-no-files-found: error
-  website:
-    if: always() && needs.collect.result != 'skipped' && !cancelled()
-    needs: collect
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v7
-        with:
-          pattern: sisu-brief-*
-          merge-multiple: true
-          path: output/public
       - uses: actions/checkout@v6
         continue-on-error: true
         with:
@@ -103,23 +62,36 @@ jobs:
             LICENSE
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - name: Restore previously published editions
-        run: |
-          mkdir -p output/site
-          code=$(curl --retry 3 --max-time 40 -sSL -o /tmp/history -w "%{http_code}" "https://sisumind.github.io/sisu-brief/archive.json?run=$GITHUB_RUN_ID")
-          if [ "$code" = 200 ]; then cp /tmp/history output/site/archive.json; elif [ "$code" != 404 ]; then exit 1; fi
       - run: python build.py
+        env:
+          DISABLE_YLE: ${{ vars.DISABLE_YLE }}
+      - uses: actions/upload-pages-artifact@v4
+        if: >-
+          vars.BRIEF_PUBLISH == 'true' && github.event.repository.has_pages &&
+          (inputs.channel == 'all' || !inputs.channel) && github.ref == 'refs/heads/main'
+        with:
+          path: output/site
+          retention-days: 1
       - uses: actions/upload-artifact@v6
+        if: >-
+          github.event_name == 'workflow_dispatch' && vars.BRIEF_PUBLISH == 'true'
         with:
           name: website-${{ github.run_attempt }}
           path: output/site/
-      - uses: actions/upload-pages-artifact@v3
-        if: github.event.repository.has_pages && needs.collect.result == 'success' && (inputs.channel == 'all' || !inputs.channel)
+          retention-days: 1
+      - uses: actions/upload-artifact@v6
+        if: >-
+          github.event.schedule == '7 23 * * *' && github.run_attempt == 1 &&
+          vars.MAIL_ENABLED == 'true'
         with:
-          path: output/site
+          name: mail
+          path: output/public/*/brief.json
+          retention-days: 1
   deploy:
-    needs: [website, collect]
-    if: github.event.repository.has_pages && (inputs.channel == 'all' || !inputs.channel) && github.ref == 'refs/heads/main'
+    needs: website
+    if: >-
+      vars.BRIEF_PUBLISH == 'true' && github.event.repository.has_pages &&
+      (inputs.channel == 'all' || !inputs.channel) && github.ref == 'refs/heads/main'
     permissions:
       pages: write
       id-token: write
@@ -129,8 +101,10 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
   email:
-    needs: [website, collect]
-    if: github.event_name == 'schedule' && github.run_attempt == 1 && vars.MAIL_ENABLED == 'true'
+    needs: website
+    if: >-
+      github.event.schedule == '7 23 * * *' && github.run_attempt == 1 &&
+      vars.MAIL_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -140,8 +114,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v7
         with:
-          pattern: sisu-brief-*
-          merge-multiple: true
+          name: mail
           path: output/public
       - run: python mail.py
         env:

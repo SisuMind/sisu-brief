@@ -46,16 +46,78 @@ select {
   margin-left: auto;
   font-family: system-ui;
 }
-.kicker,
 .meta {
   color: #176657;
   font-size: 13px;
   font-weight: 650;
   letter-spacing: 0.06em;
 }
-.kicker {
-  margin-top: 36px;
-  letter-spacing: 0.18em;
+.heading,
+.meta,
+.sources {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+.heading {
+  margin-top: 28px;
+  gap: 6px 20px;
+}
+#cadence,
+.tag,
+.digest b {
+  background: #e5f3e9;
+  color: #116350;
+  font-size: 13px;
+  font-weight: 650;
+  border-radius: 6px;
+  padding: 3px 9px;
+  display: inline-block;
+}
+.tag {
+  padding: 0 6px;
+}
+#refresh {
+  background: #084940;
+  color: white;
+  margin-top: 12px;
+}
+.digest {
+  line-height: 1.85;
+  color: #304946;
+}
+.digest b {
+  margin-right: 10px;
+  line-height: 1.5;
+}
+.sources {
+  border-top: 1px solid #e2e8e3;
+  font-size: 14px;
+  padding-top: 12px;
+  margin-top: 16px;
+  color: #385750;
+  gap: 6px 15px;
+}
+.sources a,
+#tools a {
+  margin-right: 0;
+}
+#tools a {
+  font-size: 14px;
+}
+.original .sources {
+  margin-top: 10px;
+}
+.panel .row span {
+  flex: 1;
+  min-width: 0;
+}
+.meta {
+  letter-spacing: normal;
+}
+.meta time {
+  font-variant-numeric: tabular-nums;
 }
 h1 {
   margin: 4px 0;
@@ -72,11 +134,15 @@ h3 {
   margin-top: 0;
   font-size: 17px;
 }
+.note-time,
 #date,
 footer,
 small {
   color: #526864;
   font-size: 14px;
+}
+#date {
+  text-wrap: balance;
 }
 nav {
   margin: 25px 0 16px;
@@ -107,7 +173,7 @@ details {
   margin-bottom: 15px;
   overflow-wrap: anywhere;
 }
-article:first-of-type {
+#news > :first-child {
   border-top: 4px solid #217965;
 }
 p {
@@ -164,7 +230,7 @@ footer {
   nav button {
     padding: 8px 11px;
   }
-  .kicker {
+  .heading {
     margin-top: 23px;
   }
   select {
@@ -218,5 +284,88 @@ footer details {
   #day {
     min-width: 0;
     flex: 1;
+  }
+}
+
+.headline {
+  border-top: 1px solid #e2e8e3;
+  margin-top: 12px;
+  padding-top: 10px;
+}
+.headline a {
+  display: block;
+  margin: 4px 0 0;
+  font-size: 15px;
+}
+
+.subscriptions {
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  position: relative;
+  color: #086457;
+  font-size: 15px;
+}
+.subscriptions > div {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 180px;
+  padding: 8px 14px;
+  background: white;
+  border: 1px solid #dce4dc;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px #112f2e12;
+  z-index: 1;
+}
+.subscriptions a {
+  display: block;
+  padding: 6px;
+}
+@media (min-width: 980px) {
+  .library {
+    margin-top: 16px;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .controls nav {
+    margin: 0;
+  }
+  #tools {
+    flex: 1;
+    justify-content: flex-end;
+  }
+}
+@media (max-width: 640px) {
+  .library {
+    margin-top: 12px;
+  }
+  nav {
+    margin: 14px 0 10px;
+  }
+  #date,
+  .sources,
+  .meta {
+    font-size: 12px;
+  }
+  .sources {
+    gap: 6px 10px;
+  }
+  .sources a {
+    margin: 0;
+  }
+  .layout {
+    margin-top: 14px;
+  }
+  .star {
+    padding: 0 4px 0 10px;
+  }
+  h2 {
+    text-wrap: balance;
   }
 }

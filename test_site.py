@@ -27,7 +27,20 @@ class Website(unittest.TestCase):
                 )
                 (folder / "brief.json").write_text(json.dumps(issue))
                 (folder / "health.json").write_text("[]")
-            build(src, dest)
+            with patch("build.yle_headlines", return_value=[{"title": "ONLINE-ONLY"}]):
+                build(src, dest, headlines=True)
+            self.assertIn("ONLINE-ONLY", (dest / "index.html").read_text())
+            offline = (dest / "offline.html").read_text()
+            self.assertNotIn("ONLINE-ONLY", offline)
+            self.assertIn('name="sisu-offline"', offline)
+            self.assertTrue((dest / "sw.js").exists())
+            manifest = json.loads((dest / "manifest.webmanifest").read_text())
+            self.assertEqual(manifest["scope"], "./")
+            for icon in manifest["icons"]:
+                raw = (dest / icon["src"]).read_bytes()
+                self.assertEqual(
+                    int.from_bytes(raw[16:20], "big"), int(icon["sizes"].split("x")[0])
+                )
             page = (dest / "index.html").read_text()
             self.assertNotIn("<script>unexpected", page)
             self.assertNotIn("/*ISSUE*/", page)

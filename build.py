@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -57,8 +58,24 @@ def build(src=ROOT / "output/public", dest=ROOT / "output/site", *, headlines=Fa
         .replace("/*STYLE*/", (web / "style.css").read_text())
         .replace("/*SCRIPT*/", (web / "app.js").read_text())
     )
-    content = json.dumps(payload, ensure_ascii=False).replace("<", r"\u003c")
-    (dest / "index.html").write_text(page.replace("/*ISSUE*/", content))
+    for file in [
+        "manifest.webmanifest",
+        "icon-180.png",
+        "icon-192.png",
+        "icon-512.png",
+        "sw.js",
+    ]:
+        shutil.copyfile(web / file, dest / file)
+    for filename in ("index.html", "offline.html"):
+        template = page
+        data = payload
+        if filename == "offline.html":
+            template = page.replace(
+                "<title>", '<meta name="sisu-offline" content="1"><title>'
+            )
+            data = {k: v for k, v in payload.items() if k != "headlines"}
+        content = json.dumps(data, ensure_ascii=False).replace("<", r"\u003c")
+        (dest / filename).write_text(template.replace("/*ISSUE*/", content))
     return payload
 
 

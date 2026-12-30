@@ -36,13 +36,19 @@ python build.py
 
 ## 定时更新与费用
 
-[Actions 工作流](.github/workflows/daily.yml) 在每小时第 7 和第 37 分钟排程，计划每天 48 次。页面显示实际检查时间。在线页面会检查轻量的 version.json，如有新版显示更新按钮，不打断阅读。手动运行可选单一频道或 all。只有 main 的完整构建可以部署到 Pages。
+[Actions 工作流](.github/workflows/daily.yml) 在每小时第 7 分钟排程，计划每天 24 次。页面显示实际检查时间。在线页面会检查轻量的 version.json，如有新版显示更新按钮，不打断阅读。手动运行可选单一频道或 all。只有 main 的完整构建可以部署到 Pages。
 
 上线条件确认后，在公开仓库将 Pages 来源设为 GitHub Actions，并在 Actions 仓库变量中设置 BRIEF_PUBLISH=true。删除这个变量会阻止后续定时运行和部署，已经上线的站点仍可访问。DISABLE_AI=true 停止生成新摘要，已经通过校验的缓存仍然保留。关闭 AI 后如需撤稿，还要处理归档。
 
 - 单个标准 Ubuntu 构建按需启动一次 Ollama 容器。没有新增待处理条目时不拉模型。无需长驻服务器、数据库或付费模型密钥。工作流对私有仓库跳过运行，定时构件保留 1 天。
 - [公开仓库的标准运行器免费](https://docs.github.com/en/billing/concepts/product-billing/github-actions)，仍须遵守[资源和用途条款](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features)、[Pages 限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)及账号存储预算。请监测流量和使用量。这里的零服务器成本不包括域名和内容授权。
 - [定时事件](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)在高峰期可能延迟或丢失。公开仓库长期无活动（60 天）会自动停用定时工作流。若长时间未更新，检查 Actions 状态、来源和部署记录。
+
+## 安装与离线阅读
+
+在 HTTPS 或 localhost 下访问站点。支持安装提示的浏览器会显示「安装简报」，也可用浏览器菜单安装。iPhone 使用 Safari 的分享菜单添加到主屏幕。直接打开本地 HTML 仅可预览。
+
+首次访问完成缓存后，断网重开可阅读最近一次成功保存的简报及归档。缓存只作用于项目路径。原文和 Yle 标题区仅在线可用。恢复网络后可点击重新连接。打开页面期间每 15 分钟检查版本号，后台内容按小时构建。
 
 ## 订阅
 
@@ -61,6 +67,6 @@ python build.py
 
 ## 更正及许可
 
-reviews/YYYY-MM-DD.json 使用北京时间日期和完整来源链接。新稿在每种语言下填写 title 与 summary，并保留 score。旧稿兼容 summary 与 analysis。模型做有限的来源、重复、翻译和金额检查，重要数字和时间仍需人工核实。
+reviews/YYYY-MM-DD.json 使用北京时间日期和完整来源链接。新稿在每种语言下填写 title 与 summary，并保留 score。旧稿兼容 summary 与 analysis。摘要优先补充时间、影响对象、比较基准或生效条件，区分预测、提案和已确认的事实。系统会过滤部分照搬原句的输出，检查可识别的百分比、百分点和跨语言数字差异，失败时保留原文入口。自动检查无法判断全部语义、正负方向或数字归属，重要信息仍需核对原文。
 
 原创代码使用 [MIT](LICENSE)。第三方内容及商标权利归相应权利人。

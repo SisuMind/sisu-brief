@@ -40,6 +40,7 @@ def start_model():
 
 def fingerprint(item):
     data = [
+        "quality-v2",
         item["title"],
         item.get("excerpt", ""),
         item["published_utc"],

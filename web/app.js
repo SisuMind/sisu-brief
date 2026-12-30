@@ -175,6 +175,20 @@ function star(article, s) {
   };
 }
 
+function connectionStatus() {
+  const cached = !!document.querySelector('meta[name="sisu-offline"]');
+  $("connectivity").hidden = navigator.onLine && !cached;
+  $("connectivity").textContent = t(
+    "正在阅读离线副本，原文需要联网。",
+    "Offline copy. Original links need a connection.",
+    "Offline-kopio. Linkit tarvitsevat verkkoyhteyden.",
+  );
+  if (cached && navigator.onLine) $("refresh").hidden = false;
+  if (cached)
+    $("refresh").textContent = t("重新连接", "Reconnect", "Yhdistä uudelleen");
+  $("install").textContent = t("安装简报", "Install app", "Asenna sovellus");
+}
+
 function render() {
   library();
   const browsing = !!(query || savedOnly || day);
@@ -187,9 +201,9 @@ function render() {
   $("title").textContent = title;
   document.title = title + " · Sisu Brief";
   $("cadence").textContent = t(
-    "每 30 分钟检查",
-    "Checked every 30 min",
-    "Tarkistus 30 min välein",
+    "每小时检查",
+    "Checked hourly",
+    "Tarkistus tunnin välein",
   );
   $("date").textContent =
     t("上次检查", "Last checked", "Tarkistettu") +
@@ -221,6 +235,7 @@ function render() {
     "New brief available · Refresh",
     "Päivitä uusin katsaus",
   );
+  connectionStatus();
   for (const channel of ["all", ...data.reports.map((r) => r.channel)]) {
     const b = el($("tabs"), "button", channelLabel(channel));
     b.setAttribute(
@@ -532,6 +547,26 @@ if (data.wordLicense) {
 // Keep the offline copy self-contained. Never interrupt reading or a search.
 if (["http:", "https:"].includes(location.protocol)) {
   $("refresh").onclick = () => location.reload();
+  if ("serviceWorker" in navigator && window.isSecureContext)
+    navigator.serviceWorker
+      .register("./sw.js", { scope: "./" })
+      .catch(() => console.warn("Offline reading unavailable"));
+  window.addEventListener("beforeinstallprompt", (event) => {
+    event.preventDefault();
+    $("install").hidden = false;
+    $("install").onclick = async () => {
+      $("install").hidden = true;
+      await event.prompt();
+    };
+  });
+  window.addEventListener("appinstalled", () => {
+    $("install").hidden = true;
+  });
+  window.addEventListener("offline", connectionStatus);
+  window.addEventListener("online", () => {
+    connectionStatus();
+    checkEdition();
+  });
   async function checkEdition() {
     if (document.hidden) return;
     try {
@@ -542,6 +577,6 @@ if (["http:", "https:"].includes(location.protocol)) {
         $("refresh").hidden = false;
     } catch {} // The embedded edition is available without a connection.
   }
-  setInterval(checkEdition, 5 * 60 * 1000);
+  setInterval(checkEdition, 15 * 60 * 1000);
   document.addEventListener("visibilitychange", checkEdition);
 }

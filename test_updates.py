@@ -243,7 +243,7 @@ class Updates(unittest.TestCase):
                 else range(int(h.split("-")[0]), int(h.split("-")[-1]) + 1)
             )
             slots.extend(int(m) + hour * 60 for hour in hours)
-        self.assertEqual(sorted(slots), list(range(7, 24 * 60, 30)))
+        self.assertEqual(sorted(slots), list(range(7, 24 * 60, 60)))
         self.assertIn(
             "github.event.schedule == '7 23 * * *'", config["jobs"]["email"]["if"]
         )

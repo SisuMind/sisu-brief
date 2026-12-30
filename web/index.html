@@ -2,8 +2,12 @@
 <html lang="zh">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<meta name="theme-color" content="#084940">
+<meta name="apple-mobile-web-app-title" content="Sisu Brief">
 <title>今日简报 · Sisu Brief</title>
-<meta name="description" content="每半小时检查经济动态和芬兰消息，按发布时间从新到旧浏览 AI 摘要和原文。">
+<meta name="description" content="每小时检查经济动态和芬兰消息，按发布时间从新到旧浏览 AI 摘要和原文。">
 <style>/*STYLE*/</style>
 <header><div class="bar">
 <svg viewBox="0 0 48 48" width="40" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#084940"/><path d="M9 27Q15 13 23 21T39 15M9 34Q15 20 23 28T39 22" fill="none" stroke="#b6f2be" stroke-width="3"/></svg>
@@ -13,6 +17,8 @@
 <main>
 <div class="heading"><h1 id="title">今日简报</h1><span id="cadence"></span></div>
 <div id="date"></div>
+<div id="connectivity" role="status" hidden></div>
+<button id="install" hidden></button>
 <button id="refresh" hidden></button>
 <div class="library"><input id="query" type="search" maxlength="120"><input id="day" type="date"><button id="saved"></button><button id="latest"></button></div>
 <div class="controls"><nav id="tabs"></nav><div id="tools"></div></div>

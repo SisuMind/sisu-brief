@@ -33,7 +33,11 @@ If an assertion comes from a named person or survey, retain the attribution.
 Score by public impact from 0 to 100. In every required language write an original
 short factual news title (up to 90 characters) and a distinct one-sentence factual
 summary (up to 220 characters). Use only supplied facts. Do not add interpretation.
-If information is sparse, state what was announced, without guessing details.
+Lead with what changed. Add a distinct fact in the summary: time, affected group,
+comparison period or effective date when supplied. Preserve uncertainty, attribution
+and the distinction between plans and decisions. Never infer a cause or outcome.
+Use the same percentage figures and units in each language. Do not convert
+percentage points into percent. If context is sparse, do not guess details.
 Do not copy source headlines or sentences verbatim. No URLs or advice.
 """
         + json.dumps(schema)
@@ -41,7 +45,12 @@ Do not copy source headlines or sentences verbatim. No URLs or advice.
         + json.dumps(list(range(len(items))))
     )
     data = [
-        {"id": i, "title": x["title"][:160], "context": x["excerpt"][:240]}
+        {
+            "id": i,
+            "title": x["title"][:160],
+            "context": x["excerpt"][:500],
+            "source": x["references"][0]["source"],
+        }
         for i, x in enumerate(items)
     ]
 
@@ -117,6 +126,37 @@ def amounts_match(zh, en):
     return not (chinese and english) or chinese == english
 
 
+RATE = re.compile(
+    r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(percentage\s+points?|prosenttiyksikk\w*|个百分点|%|％|per\s*cent\b|prosentti\w*)",
+    re.I,
+)
+
+
+def rates(text):
+    return {
+        (
+            Decimal(n.replace(",", ".")),
+            unit.lower().startswith(("percentage", "prosenttiyksikk", "个百分点")),
+        )
+        for n, unit in RATE.findall(text)
+    }
+
+
+def check_facts(text, originals):
+    source = " ".join(i["title"] + " " + i.get("excerpt", "") for i in originals)
+    known = rates(source)
+    figures = [rates(" ".join(line.values())) for line in text.values()]
+    if any(not values <= known or values != figures[0] for values in figures):
+        raise ValueError("unsupported or inconsistent percentage")
+    for line in text.values():
+        for value in line.values():
+            # A full source sentence can be copied inside an otherwise new summary.
+            for sentence in re.split(r"[。！？!?]|\.\s+|\.$", value):
+                phrase = sentence.strip().casefold()
+                if len(phrase) >= 28 and phrase in source.casefold():
+                    raise ValueError("verbatim sentence")
+
+
 def validate(groups, items, languages, *, review=False):
     remaining = set(range(len(items)))
     result = []
@@ -156,6 +196,8 @@ def validate(groups, items, languages, *, review=False):
                 == text[lang]["summary"].casefold()
             ):
                 raise ValueError("title repeats summary")
+        if not review:
+            check_facts(text, [items[i] for i in ids])
         result.append(
             dict(
                 score=score,

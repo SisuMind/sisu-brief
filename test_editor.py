@@ -56,6 +56,42 @@ class Editor(unittest.TestCase):
         self.assertEqual(result["status"], "partial")
         self.assertEqual(len(result["stories"]), 1)
 
+    def test_percentages(self):
+        from core.editor import check_facts
+
+        source = [
+            dict(
+                title="Output",
+                excerpt="Annual growth was 0.4 per cent, up 0.2 percentage points.",
+            )
+        ]
+        text = dict(
+            zh=dict(summary="同比增长0.4%，上升0.2个百分点"),
+            fi=dict(summary="0,4 prosenttia, 0,2 prosenttiyksikköä"),
+        )
+        check_facts(text, source)
+        for wrong in ("增长4%", "增长0.2%", "增长0.4%"):
+            with self.subTest(wrong=wrong), self.assertRaises(ValueError):
+                check_facts(dict(text, zh=dict(summary=wrong)), source)
+        with self.assertRaises(ValueError):
+            check_facts(dict(zh=dict(summary="增长9%")), source)
+
+    def test_verbatim_sentence(self):
+        from core.editor import check_facts
+
+        excerpt = (
+            "A complete source sentence that should not be copied. More information."
+        )
+        with self.assertRaises(ValueError):
+            check_facts(
+                dict(
+                    en=dict(
+                        summary="A complete source sentence that should not be copied. New ending."
+                    )
+                ),
+                [dict(title="Test", excerpt=excerpt)],
+            )
+
     def test_units(self):
         from core.editor import amounts_match
 

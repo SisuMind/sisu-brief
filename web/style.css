@@ -78,6 +78,12 @@ select {
 .tag {
   padding: 0 6px;
 }
+#connectivity {
+  color: #745600;
+  font-size: 14px;
+  margin-top: 8px;
+}
+#install,
 #refresh {
   background: #084940;
   color: white;
